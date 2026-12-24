@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import http from 'node:http';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, copyFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 if (process.platform === 'win32') { console.log('skipped: the stand-ins need macOS or Linux'); process.exit(0); }
@@ -65,3 +65,11 @@ await t('Claude comes from the saved file, with its own time', {}, async () => {
   claude({ t: at, five: ['x'] }); assert.deepEqual(await one(), { missing: true });
   writeFileSync(join(DIR, 'claude.json'), '{'); assert.deepEqual(await one(), { missing: true });
 });
+{
+  const dir = mkdtempSync(join(tmpdir(), 'ai limits ')), run = async (...args) => { const h = spawn(process.execPath, [join(dir, 'helper.mjs'), ...args], { env: { ...process.env, AI_LIMITS_PORT: PORT, AI_LIMITS_NO_OPEN: '1' } }); let out = ''; h.stdout.on('data', d => out += d); while (!/is running/.test(out)) await new Promise(r => setTimeout(r, 20)); h.kill(); await new Promise(r => h.once('exit', r)); };
+  for (const f of ['helper.mjs', 'index.html']) copyFileSync(at('../' + f), join(dir, f));
+  const file = join(dir, 'Open AI limits.cmd');
+  await run(); assert.ok(!existsSync(file)); await run('--starter');
+  assert.equal(readFileSync(file, 'utf8'), `@echo off\r\nchcp 65001 >nul\r\nstart "AI limits helper" /min "${process.execPath}" "%~dp0helper.mjs"\r\n`);
+  console.log('ok the starter is made only when asked for');
+}

@@ -4,7 +4,7 @@
 // It never opens a website, never reads a login file and sends nothing anywhere.
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -68,7 +68,7 @@ function readChatGPT() {
         }
       }
     });
-    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'ai_limits_widget', title: 'AI limits widget', version: '3.2.0' } } });
+    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'ai_limits_widget', title: 'AI limits widget', version: '3.2.1' } } });
   });
 }
 
@@ -150,6 +150,15 @@ const server = http.createServer(async (req, res) => {
   say(404, 'text/plain', 'Not found');
 });
 
+// Windows blocks downloaded .cmd files, so the double-click starter is made here, when the person asks for it.
+if (process.argv.includes('--starter')) {
+  const file = join(here, 'Open AI limits.cmd');
+  try {
+    writeFileSync(file, ['@echo off', 'chcp 65001 >nul', `start "AI limits helper" /min "${process.execPath.replaceAll('%', '%%')}" "%~dp0helper.mjs"`, ''].join('\r\n'));
+    console.log(`Next time, double-click "Open AI limits" in this folder.`);
+  } catch (e) { console.log('Could not make the starter:', e.message); }
+}
+
 function showWidget() {
   if (process.env.AI_LIMITS_NO_OPEN) return;
   if (win) {
@@ -165,4 +174,4 @@ server.on('error', e => {
   showWidget(); // Already running, so only open the window.
   setTimeout(() => process.exit(0), 500);
 });
-server.listen(PORT, 'localhost', () => { console.log('AI limits is running. It stops by itself after you close the widget.'); showWidget(); rest(60_000); });
+server.listen(PORT, 'localhost', () => { console.log('AI limits is running. Minimize this window, but keep it open. It stops by itself after you close the widget.'); showWidget(); rest(60_000); });

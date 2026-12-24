@@ -1,0 +1,31 @@
+name: Test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: chmod +x test/fake-*.mjs && node test/read.test.mjs && node test/claude.test.mjs && node test/helper.test.mjs
+  windows:
+    runs-on: windows-latest
+    env:
+      AI_LIMITS_NO_OPEN: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - run: node test/read.test.mjs
+      - run: node test/claude.test.mjs
+      - name: Start it, then start it again with the starter it made
+        shell: pwsh
+        run: |
+          function Answers { for ($i = 0; $i -lt 40; $i++) { try { if ((Invoke-WebRequest http://localhost:4737/ -UseBasicParsing).Content -match 'AI limits') { return $true } } catch {}; Start-Sleep -Milliseconds 500 }; return $false }
+          $p = Start-Process node -ArgumentList 'helper.mjs', '--starter' -PassThru
+          if (-not (Answers)) { throw 'did not start' }
+          Stop-Process $p; Start-Sleep 2
+          if (-not (Test-Path 'Open AI limits.cmd')) { throw 'no starter' }
+          & '.\Open AI limits.cmd'
+          if (-not (Answers)) { throw 'the starter did not start it' }
+          $r = Invoke-RestMethod http://localhost:4737/check -Method Post -Body '{"ids":["chatgpt","grok"]}' -Headers @{ Origin = 'http://localhost:4737'; 'x-ai-limits' = '1' }
+          if (-not ($r.chatgpt.missing -and $r.grok.missing)) { throw 'wrong answer without the tools' }
+          'Started both ways'
