@@ -4,11 +4,15 @@ A small desktop widget for Windows, styled like a pocket LCD game, that shows ho
 
 ![The widget showing four AIs](docs/widget.png)
 
+## [Download the widget (zip)](https://github.com/nolanbi/thelimitwidget/archive/refs/heads/main.zip)
+
+> **Not tested yet on Windows or with real accounts.** It passed its tests on Linux with stand-ins for the AI tools.
+
 ## Start it
 
 1. Install [Node.js](https://nodejs.org) if you don't have it.
-2. Download this project and open the folder.
-3. Double-click **Start AI limits**.
+2. Unzip the download and open the folder.
+3. Double-click **Start AI limits**. Windows may show a warning, because the file isn't signed.
 4. The numbers fill in and then update every 5 minutes. **Check all** updates them right away.
 5. Press **Keep on top** to float it above your other apps.
 
