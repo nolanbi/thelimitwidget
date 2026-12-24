@@ -13,6 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.AI_LIMITS_PORT) || 4737;
 const ORIGIN = `http://localhost:${PORT}`;
 const win = process.platform === 'win32';
+const inClaude = process.env.AI_LIMITS_IN_CLAUDE === '1'; // Started by the Claude app, as an extension.
 const GAP = 30_000; // Repeat presses within 30 seconds reuse the last answer.
 const AUTO_GAP = 240_000; // The timer never asks more than once in 4 minutes, even with two widgets open.
 const LIMIT = 20_000;
@@ -25,9 +26,10 @@ const onPath = name => {
 };
 const newest = files => files.filter(existsSync).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0];
 
+const local = process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local');
 function findCodex() {
   if (process.env.AI_LIMITS_CODEX) return process.env.AI_LIMITS_CODEX;
-  const root = join(process.env.LOCALAPPDATA || '', 'OpenAI', 'Codex', 'bin');
+  const root = join(local, 'OpenAI', 'Codex', 'bin');
   let dirs = [];
   try { dirs = readdirSync(root).filter(d => !d.startsWith('.')).map(d => join(root, d, 'codex.exe')); } catch {}
   return newest([...dirs, join(root, 'codex.exe')]) || onPath('codex');
@@ -68,7 +70,7 @@ function readChatGPT() {
         }
       }
     });
-    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'ai_limits_widget', title: 'AI limits widget', version: '3.2.1' } } });
+    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'ai_limits_widget', title: 'AI limits widget', version: '3.3.0' } } });
   });
 }
 
@@ -120,7 +122,7 @@ const read = (id, auto) => {
 const HEAD = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
 const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 let open = 0, quit = null;
-const rest = ms => { clearTimeout(quit); quit = setTimeout(() => { if (!open) process.exit(0); }, ms); };
+const rest = ms => { clearTimeout(quit); if (inClaude) return; quit = setTimeout(() => { if (!open) process.exit(0); }, ms); };
 
 const server = http.createServer(async (req, res) => {
   const say = (code, type, body) => { res.writeHead(code, { ...HEAD, 'content-type': type }); res.end(body); };
@@ -159,19 +161,25 @@ if (process.argv.includes('--starter')) {
   } catch (e) { console.log('Could not make the starter:', e.message); }
 }
 
-function showWidget() {
+export function showWidget() {
   if (process.env.AI_LIMITS_NO_OPEN) return;
   if (win) {
-    const chrome = newest([process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean).map(d => join(d, 'Google', 'Chrome', 'Application', 'chrome.exe')));
+    const chrome = newest([process.env.ProgramFiles || 'C:\\Program Files', process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', local].map(d => join(d, 'Google', 'Chrome', 'Application', 'chrome.exe')));
     if (chrome) return spawn(chrome, [`--app=${ORIGIN}/`, '--window-size=352,500'], { detached: true, stdio: 'ignore' }).unref();
-    return spawn('cmd', ['/c', 'start', '', `${ORIGIN}/`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    return spawn(process.env.ComSpec || 'cmd.exe', ['/c', 'start', '', `${ORIGIN}/`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   }
-  console.log(`Open ${ORIGIN}/`);
+  console.error(`Open ${ORIGIN}/`);
 }
 
 server.on('error', e => {
+  // Another copy has the widget's address. If that one stops, this one takes over.
+  if (inClaude) return void setTimeout(() => server.listen(PORT, 'localhost'), 15_000).unref();
   if (e.code !== 'EADDRINUSE') { console.error('AI limits could not start:', e.message); process.exitCode = 1; return; }
   showWidget(); // Already running, so only open the window.
   setTimeout(() => process.exit(0), 500);
 });
-server.listen(PORT, 'localhost', () => { console.log('AI limits is running. Minimize this window, but keep it open. It stops by itself after you close the widget.'); showWidget(); rest(60_000); });
+if (inClaude) {
+  // A widget left open finds its way back within a few seconds, so wait before opening another.
+  if (process.env.AI_LIMITS_OPEN !== 'false') server.once('listening', () => setTimeout(() => { if (!open) showWidget(); }, 4000));
+  server.listen(PORT, 'localhost');
+} else server.listen(PORT, 'localhost', () => { console.log('AI limits is running. Minimize this window, but keep it open. It stops by itself after you close the widget.'); showWidget(); rest(60_000); });
