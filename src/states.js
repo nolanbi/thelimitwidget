@@ -2,7 +2,7 @@ const H=3600,D=86400,M=60,at=s=>Date.now()+s*1000;
 // SAMPLE NUMBERS. Each limit is [percent left, reset time].
 const base=()=>({
  claude:{five:[62,at(2*H+14*M)],week:[41,at(3*D+6*H)]},
- chatgpt:{five:[88,at(4*H+2*M)],week:[73,at(5*D+11*H)]},
+ chatgpt:{five:[88,at(4*H+2*M)],week:[73,at(5*D+11*H)],resets:[2,at(9*D)]},
  gemini:{five:[46,at(47*M)],week:[55,at(2*D+19*H)]},
  grok:{week:[34,at(D+8*H)],used:[['Chat',38],['Imagine',19],['Voice',9]]}});
 const mod=f=>{const d=base();f(d);return d};

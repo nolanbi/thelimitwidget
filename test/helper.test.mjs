@@ -27,6 +27,11 @@ await t('reads both tools at once', {}, async () => {
   assert.deepEqual(Object.keys(a), ['chatgpt', 'grok']);
   assert.deepEqual([a.chatgpt.five[0], a.chatgpt.week[0], a.grok.week[0]], [72, 55, 88]);
 });
+await t('resets ready to use are counted, with the first end date', { FAKE_RESETS: '1' }, async () => {
+  const r = JSON.parse((await check(['chatgpt'])).body).chatgpt.resets; assert.equal(r[0], 2); assert.ok(Math.abs(r[1] - Date.now() - 5 * 864e5) < 5000);
+});
+await t('a count without dates still shows', { FAKE_RESETS: 'count' }, async () => assert.deepEqual(JSON.parse((await check(['chatgpt'])).body).chatgpt.resets, [2, null]));
+await t('no resets means nothing to show', {}, async () => assert.equal('resets' in JSON.parse((await check(['chatgpt'])).body).chatgpt, false));
 await t('repeat presses reuse the last answer', {}, async () => {
   assert.equal((await check(['chatgpt'])).body, (await check(['chatgpt'])).body);
 });

@@ -12,7 +12,7 @@ let noHelp=false;
 const isOld=a=>Date.now()-a.t>5*36e5||['five','week'].some(k=>a[k]&&a[k][1]&&Date.now()>=a[k][1]+(a[k][2]?864e5:0));
 const view=()=>{const d={};for(const id of IDS){const a=store.read[id],live=store.live.includes(id);
   if(problems[id]){d[id]={...problems[id],...(a?{last:Math.min(...['five','week'].filter(k=>a[k]).map(k=>a[k][0])),at:clock(a.t)}:{})}}
-  else if(a)d[id]={five:a.five,week:a.week,used:a.used,paste:!live||a.src==='paste',age:ago(a.t),old:isOld(a)};
+  else if(a)d[id]={five:a.five,week:a.week,used:a.used,resets:a.resets,paste:!live||a.src==='paste',age:ago(a.t),old:isOld(a)};
   else if(!LIVE.includes(id)||store.at||asked[id])d[id]={need:1}}
  return d};
 
@@ -35,7 +35,7 @@ function take(ids,res,auto){
   // One missed automatic check doesn't hide a recent number.
   if(auto&&bad&&!(a&&a.out)&&had&&!isOld(had)&&Date.now()-had.t<30*MIN)continue;
   delete problems[id];
-  if(good){const t=a.t||Date.now();if(!had||t>=had.t||had.t>Date.now())store.read[id]={five:a.five,week:a.week,src:'live',t,used:null};if(!store.live.includes(id))store.live.push(id)}
+  if(good){const t=a.t||Date.now();if(!had||t>=had.t||had.t>Date.now())store.read[id]={five:a.five,week:a.week,resets:a.resets,src:'live',t,used:null};if(!store.live.includes(id))store.live.push(id)}
   else if(a&&a.missing||!res)store.live=store.live.filter(i=>i!==id);
   else if(a)problems[id]={[a.out?'out':'fail']:1,why:a.why}}
  if(!auto||res&&ids.some(i=>res[i]&&(res[i].five||res[i].week)))store.at=Date.now();
