@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.6.1 (2026-12-24)
+- Resets show right after an update, instead of at the next check
+- An older widget left open no longer hides them
+
 ## v3.6 (2026-12-24)
 - Shows how many limit resets you have ready to use, and when the first one ends. Only ChatGPT's tool shares this so far. The widget never uses a reset
 
