@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.5 (2026-12-24)
+- Shows how much you have used instead of how much is left. Bars fill up as you use an AI, and a spent limit reads 100%
+- The top spot shows the least used AI. "High" marks a limit that is 85% used or more
+
 ## v3.4.1 (2026-12-24)
 - A widget left open during an update switches to the new version by itself
 - Grok's sign-in hint names both companies its page may show
