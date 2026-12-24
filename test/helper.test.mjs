@@ -54,6 +54,10 @@ await t('the timer and a second widget share one answer', {}, async () => {
   await Promise.all([check(['chatgpt'], h, true), check(['chatgpt'], h, true)]); await check(['chatgpt'], h, true);
   assert.equal(calls() - n, 1);
 });
+await t('many open widgets leave room for checks', {}, async () => {
+  const got = await Promise.all([...Array(9)].map(() => new Promise(ok => http.get({ host: 'localhost', port: PORT, path: '/open' }, r => { let b = '', held = true; r.on('data', d => b += d); r.on('end', () => held = false); r.on('error', () => {}); setTimeout(() => ok({ b, held, r }), 400); }))));
+  assert.equal(got.filter(g => g.held).length, 2); assert.ok(got.every(g => /data: [0-9a-f]{12}\n/.test(g.b))); got.forEach(g => g.r.destroy());
+});
 await t('the timer asks again once when a limit resets', { FAKE_SOON: '1' }, async () => {
   const n = calls(); await check(['chatgpt'], undefined, true); await check(['chatgpt'], undefined, true); assert.equal(calls(), n + 1);
   await new Promise(r => setTimeout(r, 2100)); await check(['chatgpt'], undefined, true); await check(['chatgpt'], undefined, true); assert.equal(calls(), n + 2);

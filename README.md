@@ -2,7 +2,7 @@
 
 A small desktop widget for Windows, styled like a pocket LCD game, that shows how much of your AI subscriptions you have used.
 
-<img src="docs/widget-main.png" width="340" alt="The widget with real numbers: Claude is the least used at 69% for the week, ChatGPT is high at 88% with 1 reset to use, and Grok is used up">
+<img src="docs/widget-main.png" width="340" alt="The widget with real numbers: use Claude next, at 69% for the week. ChatGPT is high at 88% with 1 reset to use, and Grok is used up">
 
 ## [Download the widget](https://github.com/nolanbi/thelimitwidget/raw/main/AI-limits.mcpb)
 
@@ -25,7 +25,7 @@ In Claude, open **Settings > Desktop app** and press **Manage** next to **Extens
 <details>
 <summary>The widget closed. How do I get it back?</summary>
 
-Open <http://localhost:4737> while Claude is running, or ask Claude to "open AI limits". It also opens each time Claude starts. You can turn that off in the extension's settings.
+Open <http://localhost:4737> while Claude is running, or ask Claude to "open AI limits". It also opens each time Claude starts. You can turn that off in the extension's settings. Opening it again replaces the window you already have, so they don't pile up.
 </details>
 
 ## What it looks like
@@ -34,7 +34,7 @@ Real numbers from real Claude, ChatGPT and Grok accounts, on December 24, 2026.
 
 | Make the window short for a compact view | Hide any AI in Settings |
 |---|---|
-| <img src="docs/widget-compact.png" width="340" alt="The compact view: Claude 69% used, ChatGPT high at 88% with 1 reset, Grok used up"> | <img src="docs/widget-settings.png" width="340" alt="Settings, with a switch for each AI and one for updating by itself"> |
+| <img src="docs/widget-compact.png" width="340" alt="The compact view: use Claude next, at 69%, ChatGPT high at 88% with 1 reset, Grok used up"> | <img src="docs/widget-settings.png" width="340" alt="Settings, with a switch for each AI and one for updating by itself"> |
 
 ## What connects
 

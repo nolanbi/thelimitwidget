@@ -442,6 +442,11 @@ let page='',stale=false;
 if(location.protocol==='http:')new EventSource('/open').onmessage=e=>{stale=!!page&&e.data!==page;page=page||e.data};
 // Chrome ignores the size it is asked for when it is already running. This does nothing in an ordinary tab.
 if(outerWidth>700)resizeTo(352,500);
+// Opening the widget again replaces the one already open, unless that one is in use. An ordinary browser tab stays out of this.
+const boxed=()=>matchMedia('(display-mode:standalone)').matches,born=Date.now()+Math.random();
+if('BroadcastChannel' in window&&location.protocol==='http:'){const line=new BroadcastChannel('ai-limits-window');
+ line.onmessage=e=>{if(e.data>born&&boxed()&&!w.up&&!following&&win()===window)close()};
+ if(boxed()&&performance.getEntriesByType('navigation')[0]?.type==='navigate')line.postMessage(born)}
 show();fit();live(w,900);
 // Closing the floating window stops its timers, so the beat starts again in this one.
 let life=0,trying=false;
