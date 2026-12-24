@@ -12,9 +12,14 @@ A small desktop widget for Windows, styled like a pocket LCD game, that shows ho
 
 1. Install [Node.js](https://nodejs.org) if you don't have it.
 2. Unzip the download and open the folder.
-3. Double-click **Start AI limits**. Windows may show a warning, because the file isn't signed.
-4. The numbers fill in and then update every 5 minutes. **Check all** updates them right away.
-5. Press **Keep on top** to float it above your other apps.
+3. Click the folder's address bar, type `cmd` and press Enter.
+4. Type `node helper.mjs --starter` and press Enter. The widget opens. Minimize the black window, but keep it open.
+5. The numbers fill in and then update every 5 minutes. **Check all** updates them right away.
+6. Press **Keep on top** to float it above your other apps.
+
+Next time, double-click **Open AI limits** in the same folder. Step 4 made it for you.
+
+If Windows blocks the Node.js installer, download the **Standalone Binary (zip)** from [nodejs.org](https://nodejs.org/en/download) instead, and copy its `node.exe` into the widget folder. You don't need to turn off Smart App Control.
 
 ## Where the numbers come from
 
@@ -31,7 +36,7 @@ It updates only while the widget is open. To turn that off, open **Settings** an
 
 This needs Claude Code in a terminal and a Pro, Max or Ultra plan. If you use only the Claude desktop app, paste instead.
 
-1. Double-click **Connect Claude Code**.
+1. Open `cmd` in the widget folder, as above, and run `node claude-limits.mjs --setup`.
 2. Use Claude Code in a terminal as usual. Its limits show up after the next reply.
 
 This adds a [status line](https://code.claude.com/docs/en/statusline) to your Claude Code settings and keeps a copy of the old settings. It doesn't replace a status line you already have. If you move this folder, connect again. To undo it, run `node claude-limits.mjs --remove` in this folder.
