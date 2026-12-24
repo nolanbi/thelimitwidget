@@ -109,10 +109,11 @@ const last = {};
 const read = (id, auto) => {
   if (id === 'claude') return readClaude();
   const c = last[id];
-  if (c && Date.now() - c.t < (auto ? AUTO_GAP : GAP)) return c.answer;
-  const answer = READ[id]().then(a => a.five || a.week ? { ...a, t: Date.now() } : a);
-  last[id] = { t: Date.now(), answer };
-  answer.then(a => { if (!a.five && !a.week) delete last[id]; }); // A failed read can be retried at once.
+  // Pressing the button retries a failed read at once. The timer waits.
+  if (c && performance.now() - c.t < (auto ? AUTO_GAP : c.bad ? 0 : GAP)) return c.answer;
+  const mine = last[id] = { t: performance.now() };
+  const answer = mine.answer = Promise.resolve().then(READ[id]).catch(() => ({ why: 'Couldn\u2019t start its tool.' }))
+    .then(a => { mine.bad = !a.five && !a.week; return mine.bad ? a : { ...a, t: Date.now() }; });
   return answer;
 };
 

@@ -49,6 +49,14 @@ await t('the timer and a second widget share one answer', {}, async () => {
   await Promise.all([check(['chatgpt'], h, true), check(['chatgpt'], h, true)]); await check(['chatgpt'], h, true);
   assert.equal(calls() - n, 1);
 });
+await t('the timer does not hammer a tool that says signed out', { FAKE: 'out' }, async () => {
+  const n = calls(), h = { origin: HOME, 'x-ai-limits': '1' };
+  for (let i = 0; i < 3; i++) await check(['chatgpt'], h, true);
+  assert.equal(calls() - n, 1); await check(['chatgpt'], h); assert.equal(calls() - n, 2);
+});
+await t('a tool that cannot start does not stop the helper', { AI_LIMITS_CODEX: '/' }, async () => {
+  assert.ok(JSON.parse((await check(['chatgpt'])).body).chatgpt.why); assert.ok(JSON.parse((await check(['grok'])).body).grok.week);
+});
 await t('Claude comes from the saved file, with its own time', {}, async () => {
   const one = async () => JSON.parse((await check(['claude'])).body).claude, soon = Math.floor(Date.now() / 1000) + 3600, at = Date.now() - 6e4;
   assert.deepEqual(await one(), { missing: true });
