@@ -64,6 +64,7 @@ time{white-space:nowrap}
 .set .hint{position:absolute;left:10px;top:38px;font-size:13px;color:var(--mid)}
 .set .sw{position:absolute;left:10px;right:10px;top:62px;border-bottom:1px solid var(--line)}
 .w .sw button{display:flex;justify-content:space-between;align-items:center;width:100%;height:54px;background:none;border:0;border-top:1px solid var(--line);color:var(--c);font-size:20px;letter-spacing:.02em}
+.main .sw.six button{height:45px}
 .w .sw button:hover{background:var(--ghost);color:var(--c)}
 .w .sw button:focus-visible{outline-offset:-2px}
 .sw .st{width:52px;text-align:center;font-size:15px;line-height:1;padding:6px 0;box-shadow:inset 0 0 0 2px var(--c);background:var(--c);color:var(--bg)}
@@ -109,7 +110,6 @@ time{white-space:nowrap}
 .w .up{position:relative;border:1px solid var(--c);background:var(--bg);color:var(--c);font-size:12px;letter-spacing:.03em;height:18px;padding:0 6px}
 .w .up::after{content:"";position:absolute;inset:-5px -8px}
 .w .up:hover{background:var(--c);color:var(--bg)}.w .up:focus-visible{outline-offset:1px}
-.sv{font-size:12px;color:var(--mid);white-space:nowrap}.sv b{color:var(--ink);font-weight:700}.big .sv{font-size:13px}.compact .foot .rd{display:block;color:var(--ink)}.compact .foot p{line-height:1.15}
 .r .t{gap:7px}.r .t>.tag{margin-left:auto}
 .r.m.wide{grid-template-columns:minmax(0,1fr) auto;column-gap:6px}.r.m.wide .l,.big .r.m.wide .l{grid-template-columns:40px minmax(0,1fr) 42px 44px;column-gap:6px}
 .r.m>.t{align-items:center}
@@ -221,9 +221,6 @@ const line=(k,x,o)=>{const lab=k==='five'?'5-hour':'Week';
 const MAKER={claude:['Claude Code','Anthropic','About 300 MB'],chatgpt:['ChatGPT app','OpenAI'],grok:['Grok Build','xAI','Large: about 1.7 GB']};
 // Numbers the person pastes in show their age and an update button.
 const paste=(id,a)=>`<span class="pa">${a.age?`<small>${a.age}</small>`:''}<button type="button" class="up" data-update="${id}" aria-label="${MAKER[id]?'Connect '+NAMES[id]:(a.need?'Add ':'Update ')+NAMES[id]+' numbers'}">${MAKER[id]?'Connect':a.need?'Add':'Update'}</button></span>`;
-// Resets the person has saved up and can use early: [how many, when the first one expires or null].
-const has=a=>a&&a.resets&&!(a.resets[1]&&a.resets[1]<=Date.now());
-const resetNote=(a,o)=>has(a)&&!o.checking?`<span class="sv"><b>${a.resets[0]}</b> ${a.resets[0]===1?'reset':'resets'} to use${a.resets[1]?`, ${a.resets[0]===1?'':'first '}ends ${new Date(a.resets[1]).toLocaleDateString('en-US',{month:'short',day:'numeric'})}`:''}</span>`:'';
 function row(id,a,o){const c=`style="--c:var(--${id})"`,nm=`<span class="nm">${NAMES[id]}</span>`,muse=id==='muse';
  const lims=kinds(id,a),short=size(id,o.checking&&a&&a.need?null:a)===41;
  if(a&&a.need&&!o.checking)return `<div class="r ${muse?'m':'s'}" ${c}><div class="t">${nm}${paste(id,a)}</div>${muse?'':`<p class="msg" style="color:var(--mid)">${MAKER[id]?'Connect once, then it updates itself':'Can\u2019t connect. You can paste its numbers'}</p>`}</div>`;
@@ -234,7 +231,7 @@ function row(id,a,o){const c=`style="--c:var(--${id})"`,nm=`<span class="nm">${N
  if(a&&a.out&&!o.checking)return `<div class="r" ${c}><div class="t">${nm}<span class="tag o">Signed out</span>${o.app?paste(id,{need:1}):''}</div><p class="msg">Press Connect to sign in again.</p></div>`;
  if(a&&a.fail&&!o.checking)return `<div class="r" ${c}><div class="t">${nm}<span class="tag o">No reading</span>${o.app?paste(id,{need:1}):''}</div><p class="msg">${a.why||`Couldn\u2019t read ${NAMES[id]}. Check all to try again.`}</p><p class="msg">${a.last==null?'':`Last seen: ${used(a.last)}% used at ${a.at}`}</p></div>`;
  let tag='';if(a&&!o.checking){const t=tight(a);if(a.old)tag='<span class="tag o">Old</span>';else tag=t.n===0?'<span class="tag">Used up</span>':low(t.n)?'<span class="tag">High</span>':''}
- let h=`<div class="r${short?' s':''}" ${c}><div class="t"><span class="nt">${nm}${a&&a.paste&&!o.checking?tag:''}${resetNote(a,o)}</span>${a&&a.paste&&!o.checking?paste(id,a):tag}</div>`+lims.map(k=>line(k,a&&a[k],o)).join('');
+ let h=`<div class="r${short?' s':''}" ${c}><div class="t"><span class="nt">${nm}${a&&a.paste&&!o.checking?tag:''}</span>${a&&a.paste&&!o.checking?paste(id,a):tag}</div>`+lims.map(k=>line(k,a&&a[k],o)).join('');
  if(id==='grok'&&a&&a.used&&!o.checking)h+=`<div class="use"><span>Used <b>${a.used.reduce((s,x)=>s+x[1],0)}%</b></span>${a.used.map(x=>`<span>${x[0]} <b>${x[1]}%</b></span>`).join('')}</div>`;
  return h+'</div>'}
 
@@ -244,8 +241,8 @@ function cell(id,a,o,wide){const W=wide?143:42,K=wide?20:10;const nm=`<span clas
  if(a.out||a.fail||a.need||a.old)return `<div class="q" ${c}>${nm}<span class="s">${a.out?'Signed out':a.need?'Not added':a.old?'Old numbers':'No reading'}</span></div>`;
  const t=tight(a);return `<div class="q" ${c}>${nm}${t.n===0?'<span class="tag" style="padding-inline:2px;letter-spacing:0">Used up</span>':low(t.n)?'<span class="tag">High</span>':meter(used(t.n),W,9,K)}${pct(used(t.n),t.n<=LOW)}</div>`}
 
-function settings(on,c,auto){const one=on.length===1;
- return `<div class="set"><h3>Show these AIs</h3><p class="hint" role="status">${one?'Keep at least one on':c?'':'Turn off any you don\u2019t use'}</p><div class="sw">${IDS.map(i=>{const y=on.includes(i);return `<button type="button" role="switch" data-ai="${i}" aria-checked="${y}"${y&&one?' aria-disabled="true"':''} style="--c:var(--${i})"><span>${NAMES[i]}</span><span class="st" aria-hidden="true">${y?'On':'Off'}</span></button>`}).join('')}<button type="button" role="switch" data-auto aria-checked="${!!auto}" style="--c:var(--ink)"><span>${c?'Auto':'Update by itself'}</span><span class="st" aria-hidden="true">${auto?'On':'Off'}</span></button></div></div>`}
+function settings(on,c,auto,start,why){const one=on.length===1;
+ return `<div class="set"><h3>Show these AIs</h3><p class="hint" role="status">${why||(one?'Keep at least one on':c?'':'Turn off any you don\u2019t use')}</p><div class="sw${start==null?'':' six'}">${IDS.map(i=>{const y=on.includes(i);return `<button type="button" role="switch" data-ai="${i}" aria-checked="${y}"${y&&one?' aria-disabled="true"':''} style="--c:var(--${i})"><span>${NAMES[i]}</span><span class="st" aria-hidden="true">${y?'On':'Off'}</span></button>`}).join('')}<button type="button" role="switch" data-auto aria-checked="${!!auto}" style="--c:var(--ink)"><span>${c?'Auto':'Update by itself'}</span><span class="st" aria-hidden="true">${auto?'On':'Off'}</span></button>${start==null?'':`<button type="button" role="switch" data-start aria-checked="${!!start}" style="--c:var(--ink)"${c?' aria-label="Open when I start my PC"':''}><span>${c?'At start':'Open when I start my PC'}</span><span class="st" aria-hidden="true">${start?'On':'Off'}</span></button>`}</div></div>`}
 
 // The panel for pasting in a usage page.
 const PAGES={claude:['https://claude.ai/settings/usage','Settings > Usage'],chatgpt:['https://chatgpt.com/','Settings > Usage'],gemini:['https://gemini.google.com/usage','Usage limits'],grok:['https://grok.com/','Settings > Usage'],muse:['https://muse.ai/','Settings > General > Usage']};
@@ -261,12 +258,11 @@ function connecting(id,c,s){const [tool,maker,size]=MAKER[id],app=id==='chatgpt'
  return `<div class="upd con" style="--c:var(--${id})"><h3>Connect ${NAMES[id]}</h3>${c?'':`<p class="lead">${app?'Your limits come from the ChatGPT app on this computer.':`Your limits come from ${maker}\u2019s free tool, ${tool}. You never have to open it.`}</p><ol>${steps}</ol>`}<button type="button" class="do" ${set||done?'aria-disabled="true"':''} data-connect>${app?'I\u2019m signed in':set?'Installing':sign?'Open sign-in again':done?'Connected':'Connect'}</button><p class="err" role="status">${say}</p>${set||sign||c||done?'':'<button type="button" class="alt" data-paste>Paste numbers instead</button>'}</div>`}
 
 function draw(w){const {d,o,c,at}=w,on=w.p.on,oi=i=>o.only&&!o.only.includes(i)?{...o,checking:0}:o,sz=i=>size(i,oi(i).checking&&d&&d[i]&&d[i].need?null:d&&d[i]),L=d&&!o.checking&&leader(d,on);
- const ready=c&&d&&!o.checking&&!w.up&&!w.set?on.filter(i=>has(d[i])):[];
- w.when.innerHTML=(at?'Checked '+at:'Never checked')+(ready.length?`<small class="rd">${ready.map(i=>`${NAMES[i]}: ${d[i].resets[0]} ${d[i].resets[0]===1?'reset':'resets'}`).join(', ')}</small>`:'')+(o.app?(o.note&&!c?`<small>${o.note}</small>`:''):c?ready.length?'':' <small>\u00b7 Sample</small>':'<small>Sample numbers</small>');
+ w.when.innerHTML=(at?'Checked '+at:'Never checked')+(o.app?(o.note&&!c?`<small>${o.note}</small>`:''):c?' <small>\u00b7 Sample</small>':'<small>Sample numbers</small>');
  w.gear.hidden=!!(w.set||w.up);w.gear.setAttribute('aria-disabled',!!o.checking);
  w.btn.textContent=w.up?'Cancel':w.set?'Done':o.checking?'Checking':'Check all';w.btn.setAttribute('aria-disabled',!!o.checking&&!w.set&&!w.up);
  if(w.up){w.body.innerHTML=w.con?connecting(w.up,c,w.con):updating(w.up,c);return}
- if(w.set){w.body.innerHTML=settings(on,c,w.p.auto);return}
+ if(w.set){w.body.innerHTML=settings(on,c,w.p.auto,w.p.start,w.p.why);return}
  if(c){const rest=(L&&on.length>1?on.filter(i=>i!==L.id):on).slice(0,4);
   w.body.innerHTML=hero(d,o,c,on)+(L&&on.length===1
    ?`<div class="grid one" style="--c:var(--${L.id})">${['five','week'].filter(k=>d[L.id][k]).map(k=>`<div class="q"><span class="k">${k==='five'?'5-hour':'Week'}</span>${meter(used(d[L.id][k][0]),143,9)}${pct(used(d[L.id][k][0]),d[L.id][k][0]<=LOW)}</div>`).join('')}</div>`
@@ -333,10 +329,8 @@ const KEY='ai-limits-v3',LIVE=['chatgpt','grok','claude'],host=document.getEleme
 let store={auto:true,on:IDS,read:{},at:null,live:[]};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.read)store={...store,...s,on:(s.on||[]).filter(i=>IDS.includes(i))};if(!store.on.length)store.on=IDS}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch{}};
-// Widgets before v3.6 save live readings without the resets.
-const older=a=>a.src==='live'&&!('resets' in a);
 // Two open widgets share one saved copy, so neither undoes the other's changes.
-addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;try{const s=JSON.parse(e.newValue);for(const id in s.read){const a=s.read[id],b=store.read[id];if(older(a)&&b&&b.resets)a.resets=b.resets}store={...store,...s,on:s.on.filter(i=>IDS.includes(i))};if(!store.on.length)store.on=IDS;p.on=store.on;p.auto=store.auto;if(!w.set&&!w.up&&!w.o.checking)show()}catch{}});
+addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;try{const s=JSON.parse(e.newValue);store={...store,...s,on:s.on.filter(i=>IDS.includes(i))};if(!store.on.length)store.on=IDS;p.on=store.on;p.auto=store.auto;if(!w.set&&!w.up&&!w.o.checking)show()}catch{}});
 const clock=t=>{const n=new Date(t);return (n.getHours()%12||12)+':'+p2(n.getMinutes())+' '+(n.getHours()<12?'AM':'PM')};
 const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<1?'just now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h ago':Math.floor(m/1440)+'d ago'};
 const problems={},asked={};
@@ -345,7 +339,7 @@ let noHelp=false;
 const isOld=a=>Date.now()-a.t>5*36e5||['five','week'].some(k=>a[k]&&a[k][1]&&Date.now()>=a[k][1]+(a[k][2]?864e5:0));
 const view=()=>{const d={};for(const id of IDS){const a=store.read[id],live=store.live.includes(id);
   if(problems[id]){d[id]={...problems[id],...(a?{last:Math.min(...['five','week'].filter(k=>a[k]).map(k=>a[k][0])),at:clock(a.t)}:{})}}
-  else if(a)d[id]={five:a.five,week:a.week,used:a.used,resets:a.resets,paste:!live||a.src==='paste',age:ago(a.t),old:isOld(a)};
+  else if(a)d[id]={five:a.five,week:a.week,used:a.used,paste:!live||a.src==='paste',age:ago(a.t),old:isOld(a)};
   else if(!LIVE.includes(id)||store.at||asked[id])d[id]={need:1}}
  return d};
 
@@ -361,7 +355,7 @@ const pause=ms=>new Promise(r=>{setTimeout(r,ms);if(win()!==window)win().setTime
 async function ask(ids,auto){try{const r=await fetch('/check',{method:'POST',headers:{'content-type':'application/json','x-ai-limits':'1'},body:JSON.stringify({ids,auto})});return r.ok?await r.json():null}catch{return null}}
 // Updating by itself: ChatGPT and Grok every 5 minutes and Claude every 10, only while the widget is open. Failures wait longer each time, up to an hour.
 const MIN=6e4,EVERY=id=>id==='claude'?10*MIN:5*MIN,due={},fails={};
-for(const id of LIVE){const a=store.read[id];due[id]=a&&a.src==='live'&&!older(a)?a.t+EVERY(id):0}
+for(const id of LIVE){const a=store.read[id];due[id]=a&&a.src==='live'?a.t+EVERY(id):0}
 function take(ids,res,auto){
  for(const id of ids){asked[id]=1;const a=res&&res[id],had=store.read[id],good=a&&(a.five||a.week),bad=!res||a&&!good&&!a.missing;
   fails[id]=bad?(fails[id]||0)+1:0;due[id]=Date.now()+Math.min(60*MIN,EVERY(id)*2**fails[id]);
@@ -370,11 +364,13 @@ function take(ids,res,auto){
   // One missed automatic check doesn't hide a recent number.
   if(auto&&bad&&!(a&&a.out)&&had&&!isOld(had)&&Date.now()-had.t<30*MIN)continue;
   delete problems[id];
-  if(good){const t=a.t||Date.now();if(!had||t>=had.t||had.t>Date.now())store.read[id]={five:a.five,week:a.week,resets:a.resets||null,src:'live',t,used:null};if(!store.live.includes(id))store.live.push(id)}
+  if(good){const t=a.t||Date.now();if(!had||t>=had.t||had.t>Date.now())store.read[id]={five:a.five,week:a.week,src:'live',t,used:null};if(!store.live.includes(id))store.live.push(id)}
   else if(a&&a.missing||!res)store.live=store.live.filter(i=>i!==id);
   else if(a)problems[id]={[a.out?'out':'fail']:1,why:a.why}}
  if(!auto||res&&ids.some(i=>res[i]&&(res[i].five||res[i].week)))store.at=Date.now();
  noHelp=!res;save()}
+// Checks again shortly, starting the waits over: after waking from sleep, or when the internet or the helper is back.
+const soon=s=>{for(const id of LIVE)if(store.live.includes(id)||fails[id]){fails[id]=0;due[id]=Math.min(due[id],Date.now()+s*1000)}};
 let quiet=false;
 async function auto(){if(!p.auto||quiet||w.o.checking||location.protocol!=='http:')return;
  const now=Date.now(),ids=LIVE.filter(i=>p.on.includes(i)&&(now>=due[i]||due[i]-now>61*MIN));if(!ids.length)return;
@@ -388,6 +384,13 @@ async function check(){
  await pause(Math.max(0,900-(Date.now()-t0)));
  take(ids,res,false);w.o.checking=0;w.o.only=null;show();
  w.say.textContent=spoken(leader(w.d,p.on),p.on)}
+
+// Opening with Windows. The switch shows only where the helper can do it.
+let setting=false;
+async function startup(on){if(setting)return;setting=true;let s=null;
+ try{const r=await fetch('/startup',{method:'POST',headers:{'content-type':'application/json','x-ai-limits':'1'},body:JSON.stringify({on})});if(r.ok)s=await r.json()}catch{}
+ setting=false;const f=on!==undefined&&w.set;p.start=s?s.can?s.on:null:p.start;p.why=on===undefined?'':s?s.why||'':'The widget\u2019s helper stopped.';
+ if(w.set){show();if(f&&$('[data-start]'))$('[data-start]').focus()}}
 
 // Connecting: the helper does the work, and this card follows it.
 async function link(id,start){try{const r=await fetch('/connect',{method:'POST',headers:{'content-type':'application/json','x-ai-limits':'1'},body:JSON.stringify({id,start})});return r.ok?await r.json():null}catch{return null}}
@@ -407,14 +410,15 @@ async function connect(){const id=w.up;if($('[data-connect]').getAttribute('aria
  card({...w.con,state:w.con.installed?'signin':'installing',why:undefined});const s=await link(id,true);
  if(!s){card({why:'The widget\u2019s helper stopped. Close the widget and open it again.'});return}if(w.up===id&&w.con)card(s);follow(id)}
 
-const back=()=>{const f=w.up?`[data-update=${w.up}]`:'.gear';w.set=false;w.up=null;w.con=null;show();($(f)||w.gear).focus()};
-w.gear.onclick=()=>{if(w.o.checking)return;w.set=true;show();$('.sw button').focus()};
+const back=()=>{const f=w.up?`[data-update=${w.up}]`:'.gear';w.set=false;w.up=null;w.con=null;p.why='';show();($(f)||w.gear).focus()};
+w.gear.onclick=()=>{if(w.o.checking)return;w.set=true;show();$('.sw button').focus();startup()};
 w.btn.onclick=()=>{if(w.set||w.up)return w.up&&$('#paste')&&($('#paste').value=''),back();if(!w.o.checking)check()};
 el.onkeydown=e=>{if(e.key==='Escape'&&(w.set||w.up)){if($('#paste'))$('#paste').value='';back()}};
 w.body.onclick=e=>{
  const u=e.target.closest('[data-update]');if(u){open(u.dataset.update);return}
  if(e.target.closest('[data-connect]')){connect();return}
  if(e.target.closest('[data-paste]')){w.con=null;draw(w);$('#paste').focus();return}
+ if(e.target.closest('[data-start]')){startup(!p.start);return}
  if(e.target.closest('[data-auto]')){store.auto=p.auto=!p.auto;save();show();$('[data-auto]').focus();return}
  const b=e.target.closest('[data-ai]');if(!b)return;const i=b.dataset.ai,y=p.on.includes(i);if(y&&p.on.length===1)return;
  store.on=p.on=IDS.filter(x=>x===i?!y:p.on.includes(x));save();show();$(`[data-ai=${i}]`).focus()};
@@ -439,7 +443,8 @@ addEventListener('resize',fit);
 // Tells the helper the widget is open, so it can stop itself when it closes.
 // After an update the page is a different one, so the widget reloads, once nothing is open or floating.
 let page='',stale=false;
-if(location.protocol==='http:')new EventSource('/open').onmessage=e=>{stale=!!page&&e.data!==page;page=page||e.data};
+if(location.protocol==='http:')startup(),new EventSource('/open').onmessage=e=>{stale=!!page&&e.data!==page;page=page||e.data;if(noHelp)soon(1)};
+addEventListener('online',()=>soon(5));
 // Chrome ignores the size it is asked for when it is already running. This does nothing in an ordinary tab.
 if(outerWidth>700)resizeTo(352,500);
 // Opening the widget again replaces the one already open, unless that one is in use. An ordinary browser tab stays out of this.
@@ -449,11 +454,13 @@ if('BroadcastChannel' in window&&location.protocol==='http:'){const line=new Bro
  if(boxed()&&performance.getEntriesByType('navigation')[0]?.type==='navigate')line.postMessage(born)}
 show();fit();live(w,900);
 // Closing the floating window stops its timers, so the beat starts again in this one.
-let life=0,trying=false;
+let life=0,trying=false,awake=Date.now();
 // Reloading while the helper is down would leave Chrome's error page, so the helper has to answer first.
 const idle=()=>stale&&!w.up&&!w.set&&!w.o.checking&&win()===window;
 async function renew(){if(trying||!idle())return;trying=true;try{const r=await fetch('/',{cache:'no-store'});if(r.ok&&await r.text()&&idle())location.reload()}catch{}trying=false}
-function beat(me,n=0){if(me!==life)return;if(stale)renew();tick(el);auto();if(n%30===0&&!w.set&&!w.up&&!w.o.checking&&!$('.dog .on[data-pose]:not([data-pose=stand])'))show();win().setTimeout(()=>beat(me,n+1),1000)}
+function beat(me,n=0){if(me!==life)return;if(stale)renew();
+ // A long gap means the computer slept. Give the internet a moment to come back.
+ if(Date.now()-awake>15e4)for(const id of LIVE){fails[id]=0;due[id]=Date.now()+2e4}awake=Date.now();tick(el);auto();if(n%30===0&&!w.set&&!w.up&&!w.o.checking&&!$('.dog .on[data-pose]:not([data-pose=stand])'))show();win().setTimeout(()=>beat(me,n+1),1000)}
 beat(life);
 }
 </script></body></html>

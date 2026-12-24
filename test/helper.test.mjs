@@ -27,11 +27,6 @@ await t('reads both tools at once', {}, async () => {
   assert.deepEqual(Object.keys(a), ['chatgpt', 'grok']);
   assert.deepEqual([a.chatgpt.five[0], a.chatgpt.week[0], a.grok.week[0]], [72, 55, 88]);
 });
-await t('resets ready to use are counted, with the first end date', { FAKE_RESETS: '1' }, async () => {
-  const r = JSON.parse((await check(['chatgpt'])).body).chatgpt.resets; assert.equal(r[0], 2); assert.ok(Math.abs(r[1] - Date.now() - 5 * 864e5) < 5000);
-});
-await t('a count without dates still shows', { FAKE_RESETS: 'count' }, async () => assert.deepEqual(JSON.parse((await check(['chatgpt'])).body).chatgpt.resets, [2, null]));
-await t('no resets means nothing to show', {}, async () => assert.equal('resets' in JSON.parse((await check(['chatgpt'])).body).chatgpt, false));
 await t('repeat presses reuse the last answer', {}, async () => {
   assert.equal((await check(['chatgpt'])).body, (await check(['chatgpt'])).body);
 });
@@ -84,6 +79,17 @@ await t('Claude is never asked again if it ever costs something', { FAKE_CLAUDE:
 const link = async (id, start, headers = { origin: HOME, 'x-ai-limits': '1' }) => { const r = await ask('/connect', { method: 'POST', headers, body: JSON.stringify({ id, start }) }); return r.code === 200 ? JSON.parse(r.body) : r.code; };
 const settle = async id => { const seen = []; for (let i = 0; i < 150; i++) { const s = await link(id); if (seen.at(-1) !== s.state) seen.push(s.state); if (s.state === 'done' || s.state === 'failed') return { seen, ...s }; await new Promise(r => setTimeout(r, 60)); } throw new Error('never settled'); };
 const fresh = () => { const d = mkdtempSync(join(tmpdir(), 'ai limits ')); return { AI_LIMITS_CLAUDE: join(d, 'claude.mjs'), AI_LIMITS_GROK: join(d, 'grok.mjs'), FAKE_STATE: join(d, 'state'), AI_LIMITS_INSTALL: at('fake-install.mjs') }; };
+const REG = join(DIR, 'reg'), RUN = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run|AI limits widget', withReg = { AI_LIMITS_REG: at('fake-reg.mjs'), FAKE_REG: REG };
+const startup = async on => JSON.parse((await ask('/startup', { method: 'POST', headers: { origin: HOME, 'x-ai-limits': '1' }, body: JSON.stringify({ on }) })).body);
+await t('opening with Windows turns on and off', withReg, async () => {
+  assert.deepEqual(await startup(), { can: true, on: false }); assert.deepEqual(await startup(true), { can: true, on: true });
+  assert.match(JSON.parse(readFileSync(REG, 'utf8'))[RUN][1], /cmd\.exe" \/c start "AI limits helper" \/min ".+" ".+helper\.mjs" --startup$/);
+  assert.deepEqual(await startup(false), { can: true, on: false }); assert.equal(readFileSync(REG, 'utf8'), '{}');
+});
+await t('  and says so when Windows refuses', { ...withReg, FAKE_REG_NO: '1' }, async () => { const s = await startup(true); assert.equal(s.on, false); assert.match(s.why, /allow/); });
+await t('  only the widget may change it, and only on Windows', {}, async () => {
+  assert.equal((await ask('/startup', { method: 'POST', body: '{"on":true}' })).code, 403); assert.deepEqual(await startup(true), { can: false, on: false });
+});
 await t('Connect installs, signs in and reads, for both at once', fresh(), async () => {
   assert.deepEqual(JSON.parse((await check(['claude', 'grok'])).body), { claude: { missing: true }, grok: { missing: true } });
   assert.deepEqual(await link('claude'), { installed: false, state: null });
