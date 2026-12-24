@@ -51,9 +51,10 @@ async function live(w,first){let last='';await wait(first);
    if(g.isConnected){g.dataset.pose='stand';g.innerHTML=POSE.stand()}}
   await wait(1800+Math.random()*4200)}}
 
-// An AI's number is the lower of its limits. Muse only leads when no other AI has a number.
+// An AI's number is its fullest limit, because that one stops you first. The top spot goes to the AI with the most room there. Muse only leads when no other AI has a number.
 const tight=a=>!a||a.out||a.fail||a.need?null:['five','week'].filter(k=>a[k]).map(k=>({k,n:a[k][0],s:a[k][1]??Infinity,x:a[k]})).sort((x,y)=>x.n-y.n||y.s-x.s)[0];
 const leader=(d,on)=>{const all=on.filter(id=>d[id]&&!d[id].old).map(id=>({id,...tight(d[id])})).filter(x=>x.k),main=all.filter(x=>x.id!=='muse');return (main.length?main:all).sort((x,y)=>y.n-x.n||x.s-y.s)[0]};
+const spoken=(L,on)=>!L?'No readings':L.n===0?(on.length>1?`All used up. ${NAMES[L.id]} is back first`:NAMES[L.id]+' is used up'):`${on.length>1?`Use ${NAMES[L.id]} next. Its`:NAMES[L.id]+'\u2019s'} fullest limit is ${used(L.n)}% used`;
 const group=on=>on.length===1?NAMES[on[0]]:'All '+['','','two','three','four','five'][on.length];
 
 function hero(d,o,c,on){
@@ -61,8 +62,8 @@ function hero(d,o,c,on){
  if(!d||o.fresh)return `<div class="hero wide"><span class="tag o">Not checked yet</span>${c?'':`<span class="nm">${group(on)}</span>`}<span class="note">Press Check all to see your usage</span>${dog(c?36:56).replace('class="dog"','class="dog" style="left:auto;right:0"')}</div>`;
  const L=leader(d,on);
  if(!L)return `<div class="hero wide"><span class="tag o">No readings</span><span class="note">${o.empty||'Sign in or check all again'}</span></div>`;
- const none=L.n===0,w=none?'first one back':L.k==='five'?'5-hour limit':'week limit';
- return `<div class="hero" style="--c:var(--${L.id})"><span class="tag">${none?'Used up':on.length>1?'Least used':'Used'}</span><span class="nm">${NAMES[L.id]}</span><span class="note">${c?w+'<br>resets '+time(L.x):w+', resets in '+time(L.x)}</span>${none?'':dog(c?36:56)}${pct(used(L.n))}</div>`}
+ const none=L.n===0,k=L.k==='five'?'5-hour':'week',w=none?'first one back':c?'fullest: '+k:'Fullest limit: '+k;
+ return `<div class="hero" style="--c:var(--${L.id})"><span class="tag">${none?'Used up':on.length>1?'Use next':'Used'}</span><span class="nm">${NAMES[L.id]}</span><span class="note">${c?w+'<br>resets '+time(L.x):w+', resets in '+time(L.x)}</span>${none?'':dog(c?36:56)}${pct(used(L.n))}</div>`}
 
 const line=(k,x,o)=>{const lab=k==='five'?'5-hour':'Week';
  if(o.checking)return `<div class="l"><span class="k">${lab}</span>${sweep()}${blank}<span class="x"></span></div>`;

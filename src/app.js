@@ -34,6 +34,8 @@ for(const id of LIVE){const a=store.read[id];due[id]=a&&a.src==='live'&&!older(a
 function take(ids,res,auto){
  for(const id of ids){asked[id]=1;const a=res&&res[id],had=store.read[id],good=a&&(a.five||a.week),bad=!res||a&&!good&&!a.missing;
   fails[id]=bad?(fails[id]||0)+1:0;due[id]=Date.now()+Math.min(60*MIN,EVERY(id)*2**fails[id]);
+  // A limit that resets sooner than that gets checked right after, so the AI isn't passed over as old.
+  if(good)for(const k of ['five','week']){const s=a[k]&&!a[k][2]&&a[k][1];if(s>Date.now())due[id]=Math.min(due[id],s+15e3)}
   // One missed automatic check doesn't hide a recent number.
   if(auto&&bad&&!(a&&a.out)&&had&&!isOld(had)&&Date.now()-had.t<30*MIN)continue;
   delete problems[id];
@@ -54,7 +56,7 @@ async function check(){
  const t0=Date.now(),res=await ask(ids);
  await pause(Math.max(0,900-(Date.now()-t0)));
  take(ids,res,false);w.o.checking=0;w.o.only=null;show();
- const L=leader(w.d,p.on);w.say.textContent=L?`${NAMES[L.id]} is the least used, ${used(L.n)}%`:'No readings'}
+ w.say.textContent=spoken(leader(w.d,p.on),p.on)}
 
 // Connecting: the helper does the work, and this card follows it.
 async function link(id,start){try{const r=await fetch('/connect',{method:'POST',headers:{'content-type':'application/json','x-ai-limits':'1'},body:JSON.stringify({id,start})});return r.ok?await r.json():null}catch{return null}}

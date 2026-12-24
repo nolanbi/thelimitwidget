@@ -45,6 +45,8 @@ Real numbers from real Claude, ChatGPT and Grok accounts, on December 24, 2026.
 | Grok | Installs [Grok Build](https://docs.grok.com/build/overview), about 1.7 GB, and opens its sign-in. Choose **Continue with Grok** | Every 5 minutes |
 | Gemini | **Can't connect.** There is no official way for a widget to read it | When you paste its numbers in |
 
+**Use next:** the top spot shows the AI with the most room. Each AI is ranked by its fullest limit, because that's the one that would stop you. An AI at 5% for its 5-hour limit but 88% for its week counts as 88%.
+
 **Resets you can use:** if ChatGPT has given you a limit reset, the widget shows how many you have and when the first one ends. It never uses one for you. Claude Code and Grok Build don't share theirs, so check [Claude's usage page](https://claude.ai/settings/usage) for Claude's.
 
 You never have to use Claude Code or Grok Build. Nothing is installed until you press Connect. Checking Claude doesn't use any of your plan. The sign-ins expire now and then, and the widget says so when they do.

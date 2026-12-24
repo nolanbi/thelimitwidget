@@ -54,6 +54,10 @@ await t('the timer and a second widget share one answer', {}, async () => {
   await Promise.all([check(['chatgpt'], h, true), check(['chatgpt'], h, true)]); await check(['chatgpt'], h, true);
   assert.equal(calls() - n, 1);
 });
+await t('the timer asks again once when a limit resets', { FAKE_SOON: '1' }, async () => {
+  const n = calls(); await check(['chatgpt'], undefined, true); await check(['chatgpt'], undefined, true); assert.equal(calls(), n + 1);
+  await new Promise(r => setTimeout(r, 2100)); await check(['chatgpt'], undefined, true); await check(['chatgpt'], undefined, true); assert.equal(calls(), n + 2);
+});
 await t('the timer does not hammer a tool that says signed out', { FAKE: 'out' }, async () => {
   const n = calls(), h = { origin: HOME, 'x-ai-limits': '1' };
   for (let i = 0; i < 3; i++) await check(['chatgpt'], h, true);

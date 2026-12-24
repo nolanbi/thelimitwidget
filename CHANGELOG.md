@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.7 (2026-12-24)
+- The top spot now says "Use next" instead of "Least used", and names the limit its number comes from. Each AI is ranked by its fullest limit
+- When a limit resets, that AI is checked again right away, so it isn't passed over
+
 ## v3.6.2 (2026-12-24)
 - After an update, an open widget waits for its helper before switching over, so it can't get stuck on Chrome's error page
 
