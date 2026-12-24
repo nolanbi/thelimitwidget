@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: chmod +x test/fake-*.mjs && node test/read.test.mjs && node test/claude.test.mjs && node test/helper.test.mjs
+      - run: chmod +x test/fake-*.mjs && node test/read.test.mjs && node test/helper.test.mjs && node test/extension.test.mjs
   windows:
     runs-on: windows-latest
     env:
@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: node test/read.test.mjs
-      - run: node test/claude.test.mjs
+      - run: node test/extension.test.mjs
       - name: Start it, then start it again with the starter it made
         shell: pwsh
         run: |
@@ -29,3 +29,23 @@ jobs:
           $r = Invoke-RestMethod http://localhost:4737/check -Method Post -Body '{"ids":["chatgpt","grok"]}' -Headers @{ Origin = 'http://localhost:4737'; 'x-ai-limits' = '1' }
           if (-not ($r.chatgpt.missing -and $r.grok.missing)) { throw 'wrong answer without the tools' }
           'Started both ways'
+  windows-claude-app:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the extension in Electron, and see the widget open in Chrome
+        shell: pwsh
+        env:
+          AI_LIMITS_PORT: '4798'
+        run: |
+          npm init -y | Out-Null
+          npm install --no-save electron
+          node node_modules/electron/install.js
+          python -m zipfile -e AI-limits.mcpb "unpacked here"
+          $e = Start-Process "$PWD\node_modules\electron\dist\electron.exe" -ArgumentList 'test/electron-host.cjs', "`"$PWD\unpacked here\index.js`"" -PassThru
+          $seen = $false
+          for ($i = 0; $i -lt 60 -and -not $e.HasExited; $i++) { Start-Sleep 1; if (Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'chrome.exe' -and $_.CommandLine -like '*--app=http://localhost:4798/*' }) { $seen = $true } }
+          Get-Content electron.log
+          if (-not (Select-String -Quiet PASS electron.log)) { throw 'the extension did not run' }
+          if (-not $seen) { throw 'the widget window did not open' }
+          'The widget window opened'

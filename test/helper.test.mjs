@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import http from 'node:http';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync, copyFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, existsSync, copyFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 if (process.platform === 'win32') { console.log('skipped: the stand-ins need macOS or Linux'); process.exit(0); }
@@ -14,11 +14,11 @@ const ask = (path, { method = 'GET', headers = {}, body } = {}) => new Promise((
 });
 const check = (ids, headers = { origin: HOME, 'x-ai-limits': '1' }, auto) => ask('/check', { method: 'POST', headers, body: JSON.stringify({ ids, auto }) });
 async function withHelper(env, run) {
-  const h = spawn(process.execPath, [at('../helper.mjs')], { env: { ...process.env, AI_LIMITS_PORT: PORT, AI_LIMITS_NO_OPEN: '1', AI_LIMITS_CODEX: at('fake-codex.mjs'), AI_LIMITS_GROK: at('fake-grok.mjs'), AI_LIMITS_DIR: DIR, FAKE_LOG: LOG, ...env } });
+  const h = spawn(process.execPath, [at('../helper.mjs')], { env: { ...process.env, AI_LIMITS_PORT: PORT, AI_LIMITS_NO_OPEN: '1', AI_LIMITS_CODEX: at('fake-codex.mjs'), AI_LIMITS_GROK: at('fake-grok.mjs'), AI_LIMITS_CLAUDE: at('fake-claude.mjs'), FAKE_LOG: LOG, ...env } });
   await new Promise(r => h.stdout.once('data', r));
   try { await run(); } finally { h.kill(); await new Promise(r => h.once('exit', r)); }
 }
-const DIR = mkdtempSync(join(tmpdir(), 'ai-limits-')), LOG = join(DIR, 'calls'), claude = x => writeFileSync(join(DIR, 'claude.json'), JSON.stringify(x));
+const DIR = mkdtempSync(join(tmpdir(), 'ai-limits-')), LOG = join(DIR, 'calls');
 const calls = () => existsSync(LOG) ? readFileSync(LOG, 'utf8').length : 0;
 const t = async (name, env, run) => { await withHelper(env, run); console.log('ok', name); };
 
@@ -57,13 +57,16 @@ await t('the timer does not hammer a tool that says signed out', { FAKE: 'out' }
 await t('a tool that cannot start does not stop the helper', { AI_LIMITS_CODEX: '/' }, async () => {
   assert.ok(JSON.parse((await check(['chatgpt'])).body).chatgpt.why); assert.ok(JSON.parse((await check(['grok'])).body).grok.week);
 });
-await t('Claude comes from the saved file, with its own time', {}, async () => {
-  const one = async () => JSON.parse((await check(['claude'])).body).claude, soon = Math.floor(Date.now() / 1000) + 3600, at = Date.now() - 6e4;
-  assert.deepEqual(await one(), { missing: true });
-  claude({ t: at, five: [23.5, soon], week: [41.2, soon] });
-  assert.deepEqual(await one(), { five: [77, soon * 1000], week: [59, soon * 1000], t: at });
-  claude({ t: at, five: ['x'] }); assert.deepEqual(await one(), { missing: true });
-  writeFileSync(join(DIR, 'claude.json'), '{'); assert.deepEqual(await one(), { missing: true });
+const claude = async auto => JSON.parse((await check(['claude'], undefined, auto)).body).claude;
+await t('Claude Code answers with the main limits, not one model\u2019s', {}, async () => {
+  const n = calls(), a = await claude(true); assert.deepEqual([a.five[0], a.week[0]], [77, 59]); assert.ok(a.five[1] > Date.now());
+  await claude(true); assert.equal(calls() - n, 1);
+});
+await t('Claude Code signed out, too old or silent is said', { FAKE_CLAUDE: 'out' }, async () => { assert.equal((await claude()).out, true); });
+await t('  too old', { FAKE_CLAUDE: 'old' }, async () => { const n = calls(); assert.match((await claude()).why, /Update/); assert.equal(calls(), n); });
+await t('  not shared', { FAKE_CLAUDE: 'null' }, async () => { assert.ok((await claude()).why); });
+await t('Claude is never asked again if it ever costs something', { FAKE_CLAUDE: 'paid' }, async () => {
+  const n = calls(); await claude(); await claude(); await claude(); assert.equal(calls() - n, 1);
 });
 {
   const dir = mkdtempSync(join(tmpdir(), 'ai limits ')), run = async (...args) => { const h = spawn(process.execPath, [join(dir, 'helper.mjs'), ...args], { env: { ...process.env, AI_LIMITS_PORT: PORT, AI_LIMITS_NO_OPEN: '1' } }); let out = ''; h.stdout.on('data', d => out += d); while (!/is running/.test(out)) await new Promise(r => setTimeout(r, 20)); h.kill(); await new Promise(r => h.once('exit', r)); };

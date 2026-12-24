@@ -1,0 +1,58 @@
+{
+  "manifest_version": "0.3",
+  "name": "ai-limits-widget",
+  "display_name": "AI limits",
+  "version": "3.3.0",
+  "description": "A small desktop widget that shows how much of your AI subscriptions you have left.",
+  "long_description": "Shows the limits you have left for Claude, ChatGPT, Gemini and Grok in a small window.\n\nChatGPT, Claude and Grok update by themselves through each company's own tool, once it is installed and signed in. Gemini is pasted in.\n\nThe widget opens when Claude starts. To open it again, go to http://localhost:4737 while Claude is running, or ask Claude to open AI limits.\n\nIt never opens the AI websites and never reads your sign-ins.",
+  "author": {
+    "name": "nolanbi",
+    "url": "https://github.com/nolanbi"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nolanbi/thelimitwidget"
+  },
+  "homepage": "https://github.com/nolanbi/thelimitwidget",
+  "support": "https://github.com/nolanbi/thelimitwidget/issues",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/index.js"
+      ],
+      "env": {
+        "AI_LIMITS_OPEN": "${user_config.open_on_start}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "open_ai_limits",
+      "description": "Opens the AI limits widget"
+    }
+  ],
+  "user_config": {
+    "open_on_start": {
+      "type": "boolean",
+      "title": "Open the widget when Claude starts",
+      "description": "Turn this off to open it only when you ask.",
+      "default": true,
+      "required": false
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "win32"
+    ]
+  },
+  "keywords": [
+    "limits",
+    "usage",
+    "widget"
+  ],
+  "license": "MIT"
+}
