@@ -72,17 +72,11 @@ function readChatGPT() {
             const k = x.windowDurationMins <= 600 ? 'five' : x.windowDurationMins >= 8640 && x.windowDurationMins <= 11520 ? 'week' : null;
             if (k) out[k] = [clamp(x.usedPercent), x.resetsAt ? x.resetsAt * 1000 : null];
           }
-          // Resets the person can use whenever they like. The widget only counts them, and never uses one.
-          const saved = all.rateLimitResetCredits, n = Number(saved?.availableCount);
-          if (n > 0) {
-            const ends = (saved.credits || []).filter(c => c?.status === 'available' && c.expiresAt).map(c => c.expiresAt * 1000);
-            out.resets = [n, ends.length ? Math.min(...ends) : null];
-          }
           end(out.five || out.week ? out : { why: 'ChatGPT didn\u2019t share its limits.' });
         }
       }
     });
-    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'ai_limits_widget', title: 'AI limits widget', version: '3.8.0' } } });
+    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'ai_limits_widget', title: 'AI limits widget', version: '3.9.0' } } });
   });
 }
 
@@ -156,8 +150,8 @@ const read = (id, auto) => {
   const c = last[id];
   // Pressing the button retries a failed read at once. The timer waits.
   // A reading is out of date once one of its limits resets, so that is worth one early check.
-  if (c && !(auto && Date.now() >= c.until) && performance.now() - c.t < (auto ? AUTO_GAP[id] : c.bad ? 0 : GAP)) return c.answer;
-  const mine = last[id] = { t: performance.now() };
+  if (c && !(auto && Date.now() >= c.until) && Math.max(performance.now() - c.t, Date.now() - c.at) < (auto ? c.bad ? 60_000 : AUTO_GAP[id] : c.bad ? 0 : GAP)) return c.answer;
+  const mine = last[id] = { t: performance.now(), at: Date.now() };
   const answer = mine.answer = Promise.resolve().then(READ[id]).catch(() => ({ why: 'Couldn\u2019t start its tool.' }))
     .then(a => { mine.bad = !a.five && !a.week; mine.until = Math.min(...[a.five, a.week].map(x => x?.[1]).filter(t => t > Date.now())); return mine.bad ? a : { ...a, t: Date.now() }; });
   return answer;
@@ -204,11 +198,38 @@ function connect(id) {
 }
 const progress = id => ({ installed: !!TOOLS[id].find(), state: jobs[id]?.state || null, why: jobs[id]?.why });
 
+// Opening by itself when this person signs in to Windows: one entry in their own startup list, the one Task Manager shows. No admin rights.
+const sys = join(process.env.SystemRoot || 'C:\\Windows', 'System32'), REG = process.env.AI_LIMITS_REG || join(sys, 'reg.exe');
+const CV = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion', RUN = CV + '\\Run', OFF = CV + '\\Explorer\\StartupApproved\\Run', ENTRY = process.env.AI_LIMITS_STARTUP_NAME || 'AI limits widget';
+const canStart = !inClaude && (win || !!process.env.AI_LIMITS_REG); // As an extension it opens with Claude instead.
+const atStart = `"${join(sys, 'cmd.exe')}" /c start "AI limits helper" /min "${process.execPath}" "${fileURLToPath(import.meta.url)}" --startup`;
+const startsUp = async () => {
+  if ((await run(REG, ['query', RUN, '/v', ENTRY])).code !== 0) return false;
+  const off = /REG_BINARY\s+([0-9A-F]{2})/i.exec((await run(REG, ['query', OFF, '/v', ENTRY])).out || ''); // Turned off in Task Manager.
+  return !(off && parseInt(off[1], 16) & 1);
+};
+async function setStart(on) {
+  if (on && atStart.length > 260) return 'This folder\u2019s path is too long for Windows. Move it and try again.';
+  const r = await run(REG, on ? ['add', RUN, '/v', ENTRY, '/t', 'REG_SZ', '/d', atStart, '/f'] : ['delete', RUN, '/v', ENTRY, '/f']);
+  await run(REG, ['delete', OFF, '/v', ENTRY, '/f']);
+  if (on ? r.code !== 0 : await startsUp()) return 'Windows didn\u2019t allow that change.';
+}
+// If the folder or Node.js moved, the entry points at nothing, so correct it.
+async function mendStart() {
+  const old = (await run(REG, ['query', RUN, '/v', ENTRY])).out || '', files = [...old.matchAll(/"([^"]+\.(?:exe|mjs))"/gi)].map(m => m[1]);
+  if (files.length && files.some(f => !existsSync(f))) await run(REG, ['add', RUN, '/v', ENTRY, '/t', 'REG_SZ', '/d', atStart, '/f']);
+}
+
 const HEAD = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
 const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const HOLD = 2;
 let open = 0, quit = null;
-const rest = ms => { clearTimeout(quit); if (inClaude) return; quit = setTimeout(() => { if (Object.values(jobs).some(j => j.state === 'installing')) return rest(5000); if (!open) process.exit(0); }, ms); };
+// Counts seconds one at a time, because a computer waking from sleep would end one long timer before the widget is back.
+const rest = ms => {
+  clearInterval(quit); if (inClaude) return;
+  let left = ms / 1000;
+  quit = setInterval(() => { if (open) return clearInterval(quit); if (Object.values(jobs).some(j => j.state === 'installing')) left = Math.max(left, 5); if (--left <= 0) process.exit(0); }, 1000);
+};
 
 const server = http.createServer(async (req, res) => {
   const say = (code, type, body) => { res.writeHead(code, { ...HEAD, 'content-type': type }); res.end(body); };
@@ -225,15 +246,19 @@ const server = http.createServer(async (req, res) => {
     const hold = open < HOLD;
     res.write(`retry: ${hold ? 3000 : 10_000}\ndata: ${createHash('sha256').update(readFileSync(join(here, 'index.html'))).digest('hex').slice(0, 12)}\n\n`); // Which page this is, so an open widget notices an update.
     if (!hold) return res.end();
-    open++; clearTimeout(quit);
+    open++; clearInterval(quit);
     req.on('close', () => { open--; rest(20_000); });
     return;
   }
-  if (req.method === 'POST' && (req.url === '/check' || req.url === '/connect')) {
+  if (req.method === 'POST' && (req.url === '/check' || req.url === '/connect' || req.url === '/startup')) {
     if (req.headers.origin !== ORIGIN || req.headers['x-ai-limits'] !== '1') return say(403, 'text/plain', 'No');
     let body = '';
     for await (const c of req) { body += c; if (body.length > 1000) return say(413, 'text/plain', 'No'); }
     let m = {}; try { m = JSON.parse(body) || {}; } catch {}
+    if (req.url === '/startup') {
+      const why = canStart && typeof m.on === 'boolean' ? await setStart(m.on) : undefined;
+      return say(200, 'application/json', JSON.stringify({ can: canStart, on: canStart && await startsUp(), why }));
+    }
     if (req.url === '/connect') {
       if (!Object.hasOwn(TOOLS, m.id)) return say(400, 'text/plain', 'No');
       if (m.start === true) connect(m.id);
@@ -265,16 +290,22 @@ export function showWidget() {
   console.error(`Open ${ORIGIN}/`);
 }
 
+const startup = process.argv.includes('--startup'); // Started by Windows at sign-in.
 let taken = false;
 server.on('error', e => {
   // Another copy has the widget's address. If that one stops, this one takes over.
   if (inClaude) { taken = true; setTimeout(() => server.listen(PORT, 'localhost'), 15_000).unref(); return; }
   if (e.code !== 'EADDRINUSE') { console.error('AI limits could not start:', e.message); process.exitCode = 1; return; }
-  showWidget(); // Already running, so only open the window.
+  if (!startup) showWidget(); // Already running, so only open the window.
   setTimeout(() => process.exit(0), 500);
 });
 if (inClaude) {
   // A widget left open finds its way back within a few seconds, so wait before opening another.
   if (process.env.AI_LIMITS_OPEN !== 'false') server.once('listening', () => setTimeout(() => { if (!open && !taken) showWidget(); }, 4000));
   server.listen(PORT, 'localhost');
-} else server.listen(PORT, 'localhost', () => { console.log('AI limits is running. Minimize this window, but keep it open. It stops by itself after you close the widget.'); showWidget(); rest(60_000); });
+} else server.listen(PORT, 'localhost', () => { console.log('AI limits is running. Minimize this window, but keep it open. It stops by itself after you close the widget.'); 
+  // At sign-in Chrome may bring back the last widget by itself, so give it a moment before opening one.
+  if (startup) setTimeout(() => { if (!open) showWidget(); }, 5000); else showWidget();
+  rest(startup ? 180_000 : 60_000);
+  if (canStart) mendStart();
+});

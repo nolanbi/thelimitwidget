@@ -2,10 +2,8 @@ const KEY='ai-limits-v3',LIVE=['chatgpt','grok','claude'],host=document.getEleme
 let store={auto:true,on:IDS,read:{},at:null,live:[]};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.read)store={...store,...s,on:(s.on||[]).filter(i=>IDS.includes(i))};if(!store.on.length)store.on=IDS}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch{}};
-// Widgets before v3.6 save live readings without the resets.
-const older=a=>a.src==='live'&&!('resets' in a);
 // Two open widgets share one saved copy, so neither undoes the other's changes.
-addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;try{const s=JSON.parse(e.newValue);for(const id in s.read){const a=s.read[id],b=store.read[id];if(older(a)&&b&&b.resets)a.resets=b.resets}store={...store,...s,on:s.on.filter(i=>IDS.includes(i))};if(!store.on.length)store.on=IDS;p.on=store.on;p.auto=store.auto;if(!w.set&&!w.up&&!w.o.checking)show()}catch{}});
+addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;try{const s=JSON.parse(e.newValue);store={...store,...s,on:s.on.filter(i=>IDS.includes(i))};if(!store.on.length)store.on=IDS;p.on=store.on;p.auto=store.auto;if(!w.set&&!w.up&&!w.o.checking)show()}catch{}});
 const clock=t=>{const n=new Date(t);return (n.getHours()%12||12)+':'+p2(n.getMinutes())+' '+(n.getHours()<12?'AM':'PM')};
 const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<1?'just now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h ago':Math.floor(m/1440)+'d ago'};
 const problems={},asked={};
@@ -14,7 +12,7 @@ let noHelp=false;
 const isOld=a=>Date.now()-a.t>5*36e5||['five','week'].some(k=>a[k]&&a[k][1]&&Date.now()>=a[k][1]+(a[k][2]?864e5:0));
 const view=()=>{const d={};for(const id of IDS){const a=store.read[id],live=store.live.includes(id);
   if(problems[id]){d[id]={...problems[id],...(a?{last:Math.min(...['five','week'].filter(k=>a[k]).map(k=>a[k][0])),at:clock(a.t)}:{})}}
-  else if(a)d[id]={five:a.five,week:a.week,used:a.used,resets:a.resets,paste:!live||a.src==='paste',age:ago(a.t),old:isOld(a)};
+  else if(a)d[id]={five:a.five,week:a.week,used:a.used,paste:!live||a.src==='paste',age:ago(a.t),old:isOld(a)};
   else if(!LIVE.includes(id)||store.at||asked[id])d[id]={need:1}}
  return d};
 
@@ -30,7 +28,7 @@ const pause=ms=>new Promise(r=>{setTimeout(r,ms);if(win()!==window)win().setTime
 async function ask(ids,auto){try{const r=await fetch('/check',{method:'POST',headers:{'content-type':'application/json','x-ai-limits':'1'},body:JSON.stringify({ids,auto})});return r.ok?await r.json():null}catch{return null}}
 // Updating by itself: ChatGPT and Grok every 5 minutes and Claude every 10, only while the widget is open. Failures wait longer each time, up to an hour.
 const MIN=6e4,EVERY=id=>id==='claude'?10*MIN:5*MIN,due={},fails={};
-for(const id of LIVE){const a=store.read[id];due[id]=a&&a.src==='live'&&!older(a)?a.t+EVERY(id):0}
+for(const id of LIVE){const a=store.read[id];due[id]=a&&a.src==='live'?a.t+EVERY(id):0}
 function take(ids,res,auto){
  for(const id of ids){asked[id]=1;const a=res&&res[id],had=store.read[id],good=a&&(a.five||a.week),bad=!res||a&&!good&&!a.missing;
   fails[id]=bad?(fails[id]||0)+1:0;due[id]=Date.now()+Math.min(60*MIN,EVERY(id)*2**fails[id]);
@@ -39,11 +37,13 @@ function take(ids,res,auto){
   // One missed automatic check doesn't hide a recent number.
   if(auto&&bad&&!(a&&a.out)&&had&&!isOld(had)&&Date.now()-had.t<30*MIN)continue;
   delete problems[id];
-  if(good){const t=a.t||Date.now();if(!had||t>=had.t||had.t>Date.now())store.read[id]={five:a.five,week:a.week,resets:a.resets||null,src:'live',t,used:null};if(!store.live.includes(id))store.live.push(id)}
+  if(good){const t=a.t||Date.now();if(!had||t>=had.t||had.t>Date.now())store.read[id]={five:a.five,week:a.week,src:'live',t,used:null};if(!store.live.includes(id))store.live.push(id)}
   else if(a&&a.missing||!res)store.live=store.live.filter(i=>i!==id);
   else if(a)problems[id]={[a.out?'out':'fail']:1,why:a.why}}
  if(!auto||res&&ids.some(i=>res[i]&&(res[i].five||res[i].week)))store.at=Date.now();
  noHelp=!res;save()}
+// Checks again shortly, starting the waits over: after waking from sleep, or when the internet or the helper is back.
+const soon=s=>{for(const id of LIVE)if(store.live.includes(id)||fails[id]){fails[id]=0;due[id]=Math.min(due[id],Date.now()+s*1000)}};
 let quiet=false;
 async function auto(){if(!p.auto||quiet||w.o.checking||location.protocol!=='http:')return;
  const now=Date.now(),ids=LIVE.filter(i=>p.on.includes(i)&&(now>=due[i]||due[i]-now>61*MIN));if(!ids.length)return;
@@ -57,6 +57,13 @@ async function check(){
  await pause(Math.max(0,900-(Date.now()-t0)));
  take(ids,res,false);w.o.checking=0;w.o.only=null;show();
  w.say.textContent=spoken(leader(w.d,p.on),p.on)}
+
+// Opening with Windows. The switch shows only where the helper can do it.
+let setting=false;
+async function startup(on){if(setting)return;setting=true;let s=null;
+ try{const r=await fetch('/startup',{method:'POST',headers:{'content-type':'application/json','x-ai-limits':'1'},body:JSON.stringify({on})});if(r.ok)s=await r.json()}catch{}
+ setting=false;const f=on!==undefined&&w.set;p.start=s?s.can?s.on:null:p.start;p.why=on===undefined?'':s?s.why||'':'The widget\u2019s helper stopped.';
+ if(w.set){show();if(f&&$('[data-start]'))$('[data-start]').focus()}}
 
 // Connecting: the helper does the work, and this card follows it.
 async function link(id,start){try{const r=await fetch('/connect',{method:'POST',headers:{'content-type':'application/json','x-ai-limits':'1'},body:JSON.stringify({id,start})});return r.ok?await r.json():null}catch{return null}}
@@ -76,14 +83,15 @@ async function connect(){const id=w.up;if($('[data-connect]').getAttribute('aria
  card({...w.con,state:w.con.installed?'signin':'installing',why:undefined});const s=await link(id,true);
  if(!s){card({why:'The widget\u2019s helper stopped. Close the widget and open it again.'});return}if(w.up===id&&w.con)card(s);follow(id)}
 
-const back=()=>{const f=w.up?`[data-update=${w.up}]`:'.gear';w.set=false;w.up=null;w.con=null;show();($(f)||w.gear).focus()};
-w.gear.onclick=()=>{if(w.o.checking)return;w.set=true;show();$('.sw button').focus()};
+const back=()=>{const f=w.up?`[data-update=${w.up}]`:'.gear';w.set=false;w.up=null;w.con=null;p.why='';show();($(f)||w.gear).focus()};
+w.gear.onclick=()=>{if(w.o.checking)return;w.set=true;show();$('.sw button').focus();startup()};
 w.btn.onclick=()=>{if(w.set||w.up)return w.up&&$('#paste')&&($('#paste').value=''),back();if(!w.o.checking)check()};
 el.onkeydown=e=>{if(e.key==='Escape'&&(w.set||w.up)){if($('#paste'))$('#paste').value='';back()}};
 w.body.onclick=e=>{
  const u=e.target.closest('[data-update]');if(u){open(u.dataset.update);return}
  if(e.target.closest('[data-connect]')){connect();return}
  if(e.target.closest('[data-paste]')){w.con=null;draw(w);$('#paste').focus();return}
+ if(e.target.closest('[data-start]')){startup(!p.start);return}
  if(e.target.closest('[data-auto]')){store.auto=p.auto=!p.auto;save();show();$('[data-auto]').focus();return}
  const b=e.target.closest('[data-ai]');if(!b)return;const i=b.dataset.ai,y=p.on.includes(i);if(y&&p.on.length===1)return;
  store.on=p.on=IDS.filter(x=>x===i?!y:p.on.includes(x));save();show();$(`[data-ai=${i}]`).focus()};
@@ -108,7 +116,8 @@ addEventListener('resize',fit);
 // Tells the helper the widget is open, so it can stop itself when it closes.
 // After an update the page is a different one, so the widget reloads, once nothing is open or floating.
 let page='',stale=false;
-if(location.protocol==='http:')new EventSource('/open').onmessage=e=>{stale=!!page&&e.data!==page;page=page||e.data};
+if(location.protocol==='http:')startup(),new EventSource('/open').onmessage=e=>{stale=!!page&&e.data!==page;page=page||e.data;if(noHelp)soon(1)};
+addEventListener('online',()=>soon(5));
 // Chrome ignores the size it is asked for when it is already running. This does nothing in an ordinary tab.
 if(outerWidth>700)resizeTo(352,500);
 // Opening the widget again replaces the one already open, unless that one is in use. An ordinary browser tab stays out of this.
@@ -118,9 +127,11 @@ if('BroadcastChannel' in window&&location.protocol==='http:'){const line=new Bro
  if(boxed()&&performance.getEntriesByType('navigation')[0]?.type==='navigate')line.postMessage(born)}
 show();fit();live(w,900);
 // Closing the floating window stops its timers, so the beat starts again in this one.
-let life=0,trying=false;
+let life=0,trying=false,awake=Date.now();
 // Reloading while the helper is down would leave Chrome's error page, so the helper has to answer first.
 const idle=()=>stale&&!w.up&&!w.set&&!w.o.checking&&win()===window;
 async function renew(){if(trying||!idle())return;trying=true;try{const r=await fetch('/',{cache:'no-store'});if(r.ok&&await r.text()&&idle())location.reload()}catch{}trying=false}
-function beat(me,n=0){if(me!==life)return;if(stale)renew();tick(el);auto();if(n%30===0&&!w.set&&!w.up&&!w.o.checking&&!$('.dog .on[data-pose]:not([data-pose=stand])'))show();win().setTimeout(()=>beat(me,n+1),1000)}
+function beat(me,n=0){if(me!==life)return;if(stale)renew();
+ // A long gap means the computer slept. Give the internet a moment to come back.
+ if(Date.now()-awake>15e4)for(const id of LIVE){fails[id]=0;due[id]=Date.now()+2e4}awake=Date.now();tick(el);auto();if(n%30===0&&!w.set&&!w.up&&!w.o.checking&&!$('.dog .on[data-pose]:not([data-pose=stand])'))show();win().setTimeout(()=>beat(me,n+1),1000)}
 beat(life);

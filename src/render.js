@@ -74,9 +74,6 @@ const line=(k,x,o)=>{const lab=k==='five'?'5-hour':'Week';
 const MAKER={claude:['Claude Code','Anthropic','About 300 MB'],chatgpt:['ChatGPT app','OpenAI'],grok:['Grok Build','xAI','Large: about 1.7 GB']};
 // Numbers the person pastes in show their age and an update button.
 const paste=(id,a)=>`<span class="pa">${a.age?`<small>${a.age}</small>`:''}<button type="button" class="up" data-update="${id}" aria-label="${MAKER[id]?'Connect '+NAMES[id]:(a.need?'Add ':'Update ')+NAMES[id]+' numbers'}">${MAKER[id]?'Connect':a.need?'Add':'Update'}</button></span>`;
-// Resets the person has saved up and can use early: [how many, when the first one expires or null].
-const has=a=>a&&a.resets&&!(a.resets[1]&&a.resets[1]<=Date.now());
-const resetNote=(a,o)=>has(a)&&!o.checking?`<span class="sv"><b>${a.resets[0]}</b> ${a.resets[0]===1?'reset':'resets'} to use${a.resets[1]?`, ${a.resets[0]===1?'':'first '}ends ${new Date(a.resets[1]).toLocaleDateString('en-US',{month:'short',day:'numeric'})}`:''}</span>`:'';
 function row(id,a,o){const c=`style="--c:var(--${id})"`,nm=`<span class="nm">${NAMES[id]}</span>`,muse=id==='muse';
  const lims=kinds(id,a),short=size(id,o.checking&&a&&a.need?null:a)===41;
  if(a&&a.need&&!o.checking)return `<div class="r ${muse?'m':'s'}" ${c}><div class="t">${nm}${paste(id,a)}</div>${muse?'':`<p class="msg" style="color:var(--mid)">${MAKER[id]?'Connect once, then it updates itself':'Can\u2019t connect. You can paste its numbers'}</p>`}</div>`;
@@ -87,7 +84,7 @@ function row(id,a,o){const c=`style="--c:var(--${id})"`,nm=`<span class="nm">${N
  if(a&&a.out&&!o.checking)return `<div class="r" ${c}><div class="t">${nm}<span class="tag o">Signed out</span>${o.app?paste(id,{need:1}):''}</div><p class="msg">Press Connect to sign in again.</p></div>`;
  if(a&&a.fail&&!o.checking)return `<div class="r" ${c}><div class="t">${nm}<span class="tag o">No reading</span>${o.app?paste(id,{need:1}):''}</div><p class="msg">${a.why||`Couldn\u2019t read ${NAMES[id]}. Check all to try again.`}</p><p class="msg">${a.last==null?'':`Last seen: ${used(a.last)}% used at ${a.at}`}</p></div>`;
  let tag='';if(a&&!o.checking){const t=tight(a);if(a.old)tag='<span class="tag o">Old</span>';else tag=t.n===0?'<span class="tag">Used up</span>':low(t.n)?'<span class="tag">High</span>':''}
- let h=`<div class="r${short?' s':''}" ${c}><div class="t"><span class="nt">${nm}${a&&a.paste&&!o.checking?tag:''}${resetNote(a,o)}</span>${a&&a.paste&&!o.checking?paste(id,a):tag}</div>`+lims.map(k=>line(k,a&&a[k],o)).join('');
+ let h=`<div class="r${short?' s':''}" ${c}><div class="t"><span class="nt">${nm}${a&&a.paste&&!o.checking?tag:''}</span>${a&&a.paste&&!o.checking?paste(id,a):tag}</div>`+lims.map(k=>line(k,a&&a[k],o)).join('');
  if(id==='grok'&&a&&a.used&&!o.checking)h+=`<div class="use"><span>Used <b>${a.used.reduce((s,x)=>s+x[1],0)}%</b></span>${a.used.map(x=>`<span>${x[0]} <b>${x[1]}%</b></span>`).join('')}</div>`;
  return h+'</div>'}
 
@@ -97,8 +94,8 @@ function cell(id,a,o,wide){const W=wide?143:42,K=wide?20:10;const nm=`<span clas
  if(a.out||a.fail||a.need||a.old)return `<div class="q" ${c}>${nm}<span class="s">${a.out?'Signed out':a.need?'Not added':a.old?'Old numbers':'No reading'}</span></div>`;
  const t=tight(a);return `<div class="q" ${c}>${nm}${t.n===0?'<span class="tag" style="padding-inline:2px;letter-spacing:0">Used up</span>':low(t.n)?'<span class="tag">High</span>':meter(used(t.n),W,9,K)}${pct(used(t.n),t.n<=LOW)}</div>`}
 
-function settings(on,c,auto){const one=on.length===1;
- return `<div class="set"><h3>Show these AIs</h3><p class="hint" role="status">${one?'Keep at least one on':c?'':'Turn off any you don\u2019t use'}</p><div class="sw">${IDS.map(i=>{const y=on.includes(i);return `<button type="button" role="switch" data-ai="${i}" aria-checked="${y}"${y&&one?' aria-disabled="true"':''} style="--c:var(--${i})"><span>${NAMES[i]}</span><span class="st" aria-hidden="true">${y?'On':'Off'}</span></button>`}).join('')}<button type="button" role="switch" data-auto aria-checked="${!!auto}" style="--c:var(--ink)"><span>${c?'Auto':'Update by itself'}</span><span class="st" aria-hidden="true">${auto?'On':'Off'}</span></button></div></div>`}
+function settings(on,c,auto,start,why){const one=on.length===1;
+ return `<div class="set"><h3>Show these AIs</h3><p class="hint" role="status">${why||(one?'Keep at least one on':c?'':'Turn off any you don\u2019t use')}</p><div class="sw${start==null?'':' six'}">${IDS.map(i=>{const y=on.includes(i);return `<button type="button" role="switch" data-ai="${i}" aria-checked="${y}"${y&&one?' aria-disabled="true"':''} style="--c:var(--${i})"><span>${NAMES[i]}</span><span class="st" aria-hidden="true">${y?'On':'Off'}</span></button>`}).join('')}<button type="button" role="switch" data-auto aria-checked="${!!auto}" style="--c:var(--ink)"><span>${c?'Auto':'Update by itself'}</span><span class="st" aria-hidden="true">${auto?'On':'Off'}</span></button>${start==null?'':`<button type="button" role="switch" data-start aria-checked="${!!start}" style="--c:var(--ink)"${c?' aria-label="Open when I start my PC"':''}><span>${c?'At start':'Open when I start my PC'}</span><span class="st" aria-hidden="true">${start?'On':'Off'}</span></button>`}</div></div>`}
 
 // The panel for pasting in a usage page.
 const PAGES={claude:['https://claude.ai/settings/usage','Settings > Usage'],chatgpt:['https://chatgpt.com/','Settings > Usage'],gemini:['https://gemini.google.com/usage','Usage limits'],grok:['https://grok.com/','Settings > Usage'],muse:['https://muse.ai/','Settings > General > Usage']};
@@ -114,12 +111,11 @@ function connecting(id,c,s){const [tool,maker,size]=MAKER[id],app=id==='chatgpt'
  return `<div class="upd con" style="--c:var(--${id})"><h3>Connect ${NAMES[id]}</h3>${c?'':`<p class="lead">${app?'Your limits come from the ChatGPT app on this computer.':`Your limits come from ${maker}\u2019s free tool, ${tool}. You never have to open it.`}</p><ol>${steps}</ol>`}<button type="button" class="do" ${set||done?'aria-disabled="true"':''} data-connect>${app?'I\u2019m signed in':set?'Installing':sign?'Open sign-in again':done?'Connected':'Connect'}</button><p class="err" role="status">${say}</p>${set||sign||c||done?'':'<button type="button" class="alt" data-paste>Paste numbers instead</button>'}</div>`}
 
 function draw(w){const {d,o,c,at}=w,on=w.p.on,oi=i=>o.only&&!o.only.includes(i)?{...o,checking:0}:o,sz=i=>size(i,oi(i).checking&&d&&d[i]&&d[i].need?null:d&&d[i]),L=d&&!o.checking&&leader(d,on);
- const ready=c&&d&&!o.checking&&!w.up&&!w.set?on.filter(i=>has(d[i])):[];
- w.when.innerHTML=(at?'Checked '+at:'Never checked')+(ready.length?`<small class="rd">${ready.map(i=>`${NAMES[i]}: ${d[i].resets[0]} ${d[i].resets[0]===1?'reset':'resets'}`).join(', ')}</small>`:'')+(o.app?(o.note&&!c?`<small>${o.note}</small>`:''):c?ready.length?'':' <small>\u00b7 Sample</small>':'<small>Sample numbers</small>');
+ w.when.innerHTML=(at?'Checked '+at:'Never checked')+(o.app?(o.note&&!c?`<small>${o.note}</small>`:''):c?' <small>\u00b7 Sample</small>':'<small>Sample numbers</small>');
  w.gear.hidden=!!(w.set||w.up);w.gear.setAttribute('aria-disabled',!!o.checking);
  w.btn.textContent=w.up?'Cancel':w.set?'Done':o.checking?'Checking':'Check all';w.btn.setAttribute('aria-disabled',!!o.checking&&!w.set&&!w.up);
  if(w.up){w.body.innerHTML=w.con?connecting(w.up,c,w.con):updating(w.up,c);return}
- if(w.set){w.body.innerHTML=settings(on,c,w.p.auto);return}
+ if(w.set){w.body.innerHTML=settings(on,c,w.p.auto,w.p.start,w.p.why);return}
  if(c){const rest=(L&&on.length>1?on.filter(i=>i!==L.id):on).slice(0,4);
   w.body.innerHTML=hero(d,o,c,on)+(L&&on.length===1
    ?`<div class="grid one" style="--c:var(--${L.id})">${['five','week'].filter(k=>d[L.id][k]).map(k=>`<div class="q"><span class="k">${k==='five'?'5-hour':'Week'}</span>${meter(used(d[L.id][k][0]),143,9)}${pct(used(d[L.id][k][0]),d[L.id][k][0]<=LOW)}</div>`).join('')}</div>`

@@ -15,6 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: node test/read.test.mjs
+      - run: node test/startup.test.mjs
       - run: node test/extension.test.mjs
       - name: Start it, then start it again with the starter it made
         shell: pwsh

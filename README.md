@@ -47,8 +47,6 @@ Real numbers from real Claude, ChatGPT and Grok accounts, on December 24, 2026.
 
 **Use next:** the top spot shows the AI with the most room. Each AI is ranked by its fullest limit, because that's the one that would stop you. An AI at 5% for its 5-hour limit but 88% for its week counts as 88%.
 
-**Resets you can use:** if ChatGPT has given you a limit reset, the widget shows how many you have and when the first one ends. It never uses one for you. Claude Code and Grok Build don't share theirs, so check [Claude's usage page](https://claude.ai/settings/usage) for Claude's.
-
 You never have to use Claude Code or Grok Build. Nothing is installed until you press Connect. Checking Claude doesn't use any of your plan. The sign-ins expire now and then, and the widget says so when they do.
 
 It updates only while the widget is open. In **Settings** you can hide an AI or turn automatic updates off.
@@ -70,9 +68,11 @@ Use it for yourself. OpenAI does not permit commercial or hosted use of the Chat
 
 [Download the code](https://github.com/nolanbi/thelimitwidget/archive/refs/heads/main.zip), install [Node.js](https://nodejs.org), and run `node helper.mjs --starter` in the folder. It opens the widget and makes a double-click starter, **Open AI limits**, for next time.
 
+To have it open by itself, turn on **Open when I start my PC** in Settings. If you move the folder, open the widget once from its new place.
+
 ## Change it
 
-Edit the files in `src/`, then run `python build.py`. Test with `node test/read.test.mjs`, `node test/helper.test.mjs` and `node test/extension.test.mjs`.
+Edit the files in `src/`, then run `python build.py`. Test with `node test/read.test.mjs`, `node test/helper.test.mjs`, `node test/extension.test.mjs` and, on Windows, `node test/startup.test.mjs`.
 
 | Path | What it is |
 |---|---|

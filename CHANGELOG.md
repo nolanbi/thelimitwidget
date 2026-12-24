@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.9 (2026-12-24)
+- New switch in Settings: "Open when I start my PC". It needs no admin rights, and Task Manager lists it under Startup apps
+- After the computer sleeps, the widget keeps working and checks again within half a minute. Before, it could stop until you reopened it
+- Removed the count of limit resets you have ready to use
+
 ## v3.8 (2026-12-24)
 - Any number of open widget windows keep updating. Before, six or more made them all stop
 - Opening the widget again replaces the window that's already open, unless you're in the middle of something in it
