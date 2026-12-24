@@ -6,52 +6,48 @@ A small desktop widget for Windows, styled like a pocket LCD game, that shows ho
 
 ## [Download the widget](https://github.com/nolanbi/thelimitwidget/raw/main/AI-limits.mcpb)
 
-It installs into the free [Claude desktop app](https://claude.com/download) for Windows. There is nothing else to install, and Smart App Control stays on.
+It runs inside the free [Claude desktop app](https://claude.com/download) for Windows, so install that first if you don't have it. Smart App Control can stay on.
 
-1. Download **AI-limits.mcpb** and double-click it. Claude opens.
-2. Press **Install**. The widget opens by itself a few seconds later.
-3. Press **Keep on top** to float it above your other apps.
+1. **Double-click the file you downloaded**, `AI-limits.mcpb`. Claude opens. Press **Install**.
+2. **The widget opens.** ChatGPT fills in by itself if you have its desktop app.
+3. **Press Connect** next to Claude and Grok, and sign in when your browser opens. You do this once.
 
-The widget opens each time Claude starts, and keeps updating while Claude is running. If you close it, open <http://localhost:4737> or ask Claude to "open AI limits". Extension settings in Claude have a switch to stop it opening by itself.
+After that it updates by itself. **Check all** updates everything right away, and **Keep on top** floats it above your other apps.
 
-If double-clicking does nothing, open Claude's settings, find **Extensions**, and drag the file in.
+<img src="docs/connect.png" width="320" alt="The Connect card for Claude, with two steps: install and sign in">
 
-> **Not tested yet inside the real Claude app.** It passes its tests on Windows, which use a stand-in for it. ChatGPT's limits have been read with a real account.
+<details>
+<summary>Double-clicking does nothing, or Windows asks which app to use</summary>
 
-## Where the numbers come from
+In Claude, open **Settings > Desktop app** and press **Manage** next to **Extensions**. Drag the file into that window, then press **Install**. If there is no Extensions row, your organization has turned extensions off.
+</details>
 
-| AI | How it updates |
-|---|---|
-| ChatGPT | By itself every 5 minutes, through the Codex tool that comes with the ChatGPT desktop app |
-| Claude | By itself every 10 minutes, once [Claude Code](https://code.claude.com/docs/en/setup) is installed and signed in |
-| Grok | By itself every 5 minutes, once [Grok Build](https://docs.grok.com/build/overview) is installed and signed in |
-| Gemini | Paste only. We found no official way for a widget to read it |
+<details>
+<summary>The widget closed. How do I get it back?</summary>
 
-It updates only while the widget is open. To turn that off, open **Settings** and switch off **Update by itself**. You can hide any AI there too.
+Open <http://localhost:4737> while Claude is running, or ask Claude to "open AI limits". It also opens each time Claude starts. You can turn that off in the extension's settings.
+</details>
 
-### Set up Claude and Grok once
+## What connects
 
-You don't have to use these tools. They only need to be installed and signed in. Open PowerShell from the Start menu, paste a line, and press Enter.
+| AI | What Connect does | Updates |
+|---|---|---|
+| ChatGPT | Uses the ChatGPT desktop app | Every 5 minutes |
+| Claude | Installs [Claude Code](https://code.claude.com/docs/en/setup), about 300 MB, and opens its sign-in. Needs a paid plan | Every 10 minutes |
+| Grok | Installs [Grok Build](https://docs.grok.com/build/overview), about 1.7 GB, and opens its sign-in. Choose **Continue with Grok** | Every 5 minutes |
+| Gemini | **Can't connect.** There is no official way for a widget to read it | When you paste its numbers in |
 
-**Claude**, with a paid plan:
+You never have to use Claude Code or Grok Build. Nothing is installed until you press Connect. Checking Claude doesn't use any of your plan. The sign-ins expire now and then, and the widget says so when they do.
 
-1. Install: `irm https://claude.ai/install.ps1 | iex`
-2. Sign in: `& "$HOME\.local\bin\claude.exe" auth login`
+It updates only while the widget is open. In **Settings** you can hide an AI or turn automatic updates off.
 
-The widget runs Claude Code's own `/usage` command, which doesn't use any of your plan. Claude asks you to sign in again from time to time.
-
-**Grok:**
-
-1. Install: `irm https://x.ai/cli/unified/install.ps1 | iex`
-2. Open a new PowerShell window and sign in: `grok login`
-
-xAI's documentation doesn't describe the command the widget uses for Grok (`grok usage --json`), so it may not work with every version.
+**What has been tested:** ChatGPT's numbers with a real account. Connect's installs and sign-in pages on a Windows test machine. Reading Claude and Grok has only been tested with stand-ins so far, and so has running inside the Claude app.
 
 ## Privacy and account safety
 
 - It checks when it opens, every few minutes while open, and when you press the button. After a failed check it waits longer, up to an hour.
-- It never opens or reads a website for you, and never reads a login file, password or key.
-- The tools it runs are made by OpenAI, Anthropic and xAI, and use the sign-in you already have.
+- It never reads a website, login file, password or key. When you press Connect, the company's own tool opens its own sign-in page.
+- The tools it runs are made by OpenAI, Anthropic and xAI, and come from their official installers.
 - Pasted text is read on your computer. Only the numbers are kept, in your browser.
 - The helper accepts requests from the widget only, and stops when Claude closes.
 - Claude is never given your limits. The extension offers it one thing: opening the widget.

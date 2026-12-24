@@ -159,7 +159,7 @@ const read = (id, auto) => {
 // that tool open the browser to sign in. The sign-in stays between the person, the browser and the tool.
 const shell = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 const script = url => [shell, ['-NoProfile', '-NonInteractive', '-Command', `irm ${url} | iex`]];
-// winget is part of Windows. It comes first because Smart App Control stops the install scripts part way.
+// winget is part of Windows. It comes first because some PCs restrict PowerShell, and the install scripts stop part way there.
 const winget = id => [join(local, 'Microsoft', 'WindowsApps', 'winget.exe'), ['install', '--id', id, '-e', '--source', 'winget', '--silent', '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity']];
 const constrained = async () => win && /Constrained/.test((await run(shell, ['-NoProfile', '-NonInteractive', '-Command', '$ExecutionContext.SessionState.LanguageMode'])).out || '');
 const TOOLS = {
@@ -167,7 +167,7 @@ const TOOLS = {
     update: async exe => { if (await version(exe) < CLAUDE_MIN) await run(exe, ['update'], { ms: 900_000 }); },
     signedIn: async exe => { try { return JSON.parse((await run(exe, ['auth', 'status'])).out).loggedIn === true; } catch { return false; } } },
   grok: { find: findGrok, install: [script('https://x.ai/cli/unified/install.ps1')], login: ['login'],
-    blocked: 'Windows security on this PC stops Grok\u2019s installer. You can paste its numbers instead.', signedIn: async () => { const a = await readGrok(); return !a.out; } },
+    blocked: 'Windows security on this PC stops Grok\u2019s installer. You can paste its numbers instead.', signedIn: async () => { const a = await readGrok(); return !a.out && !a.why; } },
 };
 const jobs = {};
 function connect(id) {
@@ -199,7 +199,7 @@ const progress = id => ({ installed: !!TOOLS[id].find(), state: jobs[id]?.state 
 const HEAD = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
 const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 let open = 0, quit = null;
-const rest = ms => { clearTimeout(quit); if (inClaude) return; quit = setTimeout(() => { if (!open) process.exit(0); }, ms); };
+const rest = ms => { clearTimeout(quit); if (inClaude) return; quit = setTimeout(() => { if (Object.values(jobs).some(j => j.state === 'installing')) return rest(5000); if (!open) process.exit(0); }, ms); };
 
 const server = http.createServer(async (req, res) => {
   const say = (code, type, body) => { res.writeHead(code, { ...HEAD, 'content-type': type }); res.end(body); };
