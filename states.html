@@ -223,7 +223,7 @@ const line=(k,x,o)=>{const lab=k==='five'?'5-hour':'Week';
  return `<div class="l"><span class="k">${lab}</span>${meter(x[0])}${pct(x[0],x[0]<=LOW)}${time(x)}</div>`};
 
 // AIs with a company tool that shares their limits. The others are pasted in.
-const MAKER={claude:['Claude Code','Anthropic','About 250 MB'],chatgpt:['ChatGPT app','OpenAI'],grok:['Grok Build','xAI','Large, about 1.7 GB']};
+const MAKER={claude:['Claude Code','Anthropic','About 300 MB'],chatgpt:['ChatGPT app','OpenAI'],grok:['Grok Build','xAI','Large: about 1.7 GB']};
 // Numbers the person pastes in show their age and an update button.
 const paste=(id,a)=>`<span class="pa">${a.age?`<small>${a.age}</small>`:''}<button type="button" class="up" data-update="${id}" aria-label="${MAKER[id]?'Connect '+NAMES[id]:(a.need?'Add ':'Update ')+NAMES[id]+' numbers'}">${MAKER[id]?'Connect':a.need?'Add':'Update'}</button></span>`;
 function row(id,a,o){const c=`style="--c:var(--${id})"`,nm=`<span class="nm">${NAMES[id]}</span>`,muse=id==='muse';
@@ -259,7 +259,7 @@ function connecting(id,c,s){const [tool,maker,size]=MAKER[id],app=id==='chatgpt'
  const tag=(t,o)=>`<b class="tag${o?' o':''}">${t}</b>`,step=(h,t,x)=>`<li><span>${h}<small>${t}</small></span>${x||''}</li>`;
  const say=s.why||(set?`Getting ${tool}. This can take a few minutes.`:sign?'Finish signing in in your browser, then come back here.':done?'Connected. Getting your numbers.':'');
  const steps=app?step('Get the ChatGPT app','Free, from OpenAI','<a class="open" href="https://chatgpt.com/download" target="_blank" rel="noopener noreferrer">Get</a>')+step('Open it and sign in','Then come back here')
-  :step('Install '+tool,s.installed||sign||done?'Already on this computer':size,set?tag('Working',1):s.installed||sign||done?tag('Done'):'')+step('Sign in in your browser',id==='grok'?'Choose Continue with Grok':'With your usual account',done?tag('Done'):sign?tag('Your turn',1):'');
+  :step('Install '+tool,s.installed||sign||done?'On this computer':size,set?tag('Working',1):s.installed||sign||done?tag('Done'):'')+step('Sign in',id==='grok'?'In your browser. Choose Continue with Grok':'In your browser, with your usual account',done?tag('Done'):sign?tag('Your turn',1):'');
  return `<div class="upd con" style="--c:var(--${id})"><h3>Connect ${NAMES[id]}</h3>${c?'':`<p class="lead">${app?'Your limits come from the ChatGPT app on this computer.':`Your limits come from ${maker}\u2019s free tool, ${tool}. You never have to open it.`}</p><ol>${steps}</ol>`}<button type="button" class="do" ${set||done?'aria-disabled="true"':''} data-connect>${app?'I\u2019m signed in':set?'Installing':sign?'Open sign-in again':done?'Connected':'Connect'}</button><p class="err" role="status">${say}</p>${set||sign||c||done?'':'<button type="button" class="alt" data-paste>Paste numbers instead</button>'}</div>`}
 
 function draw(w){const {d,o,c,at}=w,on=w.p.on,oi=i=>o.only&&!o.only.includes(i)?{...o,checking:0}:o,sz=i=>size(i,oi(i).checking&&d&&d[i]&&d[i].need?null:d&&d[i]),L=d&&!o.checking&&leader(d,on);

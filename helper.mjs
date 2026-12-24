@@ -105,6 +105,7 @@ function readGrok() {
 const run = (exe, args, { ms = LIMIT, onStart } = {}) => new Promise(done => {
   let out = '', over = false;
   const env = { ...process.env }; delete env.ANTHROPIC_API_KEY; // The plan's sign-in, not an API key.
+  delete env.PSModulePath; // Another PowerShell's modules would break Windows' own.
   const child = spawn(exe, args, { cwd: homedir(), env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
   child.stdin.on('error', () => {}); child.stderr.resume(); if (ms === LIMIT) child.stdin.end(); onStart?.(child);
   const end = r => { if (over) return; over = true; clearTimeout(timer); done(r); child.kill(); };
