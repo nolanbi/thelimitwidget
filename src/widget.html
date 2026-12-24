@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>AI limits widget: pocket LCD v2.2</title>
+<meta name="claude:search" content="A small desktop widget styled as a black pocket LCD game. Sideways block meters show how much of five AI subscriptions is left, one color per AI, with a flag-carrying dog, which wags, sits and naps at random, beside the one with the most left. Shows main view, compact view, light version, a settings menu for choosing which AIs show, and every state with sample numbers.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/*FONTS*/
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#303330;color:#eceee6;font:600 17px/1.4 Leg,"Arial Narrow",sans-serif}
+main{max-width:1330px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:36px;line-height:1.05;margin:0 0 8px;font-weight:700}
+main>p{margin:0 0 32px;font-size:18px}
+.states{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,626px),1fr));gap:44px 30px}
+h2{font-size:22px;line-height:1.2;margin:0 0 12px;font-weight:700}
+.pair{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.win{border:1px solid #6b6f69}
+.bar{height:28px;display:flex;justify-content:space-between;align-items:center;padding:0 10px;font:12px/1 system-ui,sans-serif;background:#444844;color:#eceee6}
+.lt .bar{background:#e9eae4;color:#30332f}
+
+.w{--bg:#000;--ink:#e9ebe2;--mid:#a9ada1;--ghost:#1d1f1c;--line:#3a3d38;
+--claude:#f28d58;--chatgpt:#54c98d;--gemini:#72aaf4;--grok:#e6cb52;--muse:#e790b4;
+--c:var(--ink);position:relative;overflow:hidden;background:var(--bg);color:var(--ink);font:600 13px/1 Leg,"Arial Narrow",sans-serif}
+.lt .w{--bg:#c9ceb9;--ink:#171b13;--mid:#40463a;--ghost:#b9bea9;--line:#8f957f;
+--claude:#8c3208;--chatgpt:#07543a;--gemini:#164489;--grok:#574700;--muse:#83204d}
+.w p{margin:0}.w svg{display:block}.dog{overflow:visible}
+.main{width:320px;height:400px}.compact{width:280px;height:120px}
+.w [hidden]{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.tag{display:inline-block;background:var(--c,var(--ink));color:var(--bg);font-weight:700;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;font-size:13px;line-height:1;padding:2px 5px}
+.tag.o{background:none;color:var(--c,var(--ink));box-shadow:inset 0 0 0 1px}
+.nm{font-weight:700;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;color:var(--c)}
+.v{display:inline-flex;align-items:flex-end;gap:1px;white-space:nowrap;color:var(--c);justify-content:flex-end}
+.v b{position:relative;font:400 1em/1 Seg,monospace;width:1.64em;text-align:right}
+.v b::before{content:"88";position:absolute;right:0;top:0;color:var(--ghost)}
+.v b span{position:relative}
+.v b.f{width:auto;font-size:.7em}.v b.f::before{content:"188"}
+.v i{font:700 .74em/.85 Leg,sans-serif}
+.v.inv{background:var(--c);color:var(--bg);padding:1px 2px 1px 0;margin:-1px -2px -1px 0}.v.inv b::before{content:none}
+.v.off{color:transparent}
+.on{fill:var(--c)}.gh{fill:var(--ghost)}
+time{white-space:nowrap}
+.w button{appearance:none;border:2px solid var(--ink);border-radius:0;background:var(--ink);color:var(--bg);font:700 16px/1 Leg,sans-serif;text-transform:uppercase;letter-spacing:.05em;cursor:pointer;padding:0}
+.w button:hover{background:var(--bg);color:var(--ink)}
+.w button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.w button[aria-disabled=true]{background:var(--bg);color:var(--ink);border-style:dashed;cursor:default}
+
+.hero{position:absolute;left:10px;right:10px;top:10px;height:68px}
+.hero>*{position:absolute}
+.hero .tag{left:0;top:0;font-size:15px;padding:3px 7px}
+.hero .nm{left:0;top:26px;font-size:25px;line-height:.9}
+.hero .note{left:0;top:52px;font-size:13px;color:var(--mid);white-space:nowrap}
+.hero .note time{color:var(--ink)}
+.hero .v{right:0;top:0;font-size:46px}
+.hero .dog{left:122px;top:3px}
+.hd{position:absolute;left:10px;right:10px;top:75px;height:14px;color:var(--mid);font-size:12px}
+.hd span{position:absolute;top:0}.hd span:first-child{right:62px}.hd span:last-child{right:0}
+.rows{position:absolute;left:10px;right:10px;top:89px;--f:1}
+.r{height:calc(58px*var(--f));border-top:1px solid var(--line);padding-top:4px;display:grid;grid-template-rows:auto 1fr 1fr;align-items:center}
+.r .t{display:flex;justify-content:space-between;align-items:center;height:16px}
+.r .t .nm{font-size:15px}
+.l{display:grid;grid-template-columns:40px 143px 42px 53px;column-gap:7px;align-items:center}
+.l svg{width:100%;height:calc(10px*var(--f))}
+.l .v{font-size:14px}.l .v i,.q .v i{font-size:12px}.l time,.l .x{text-align:right;font-size:13px}.l .k{color:var(--mid)}
+.r .t+.l{margin-top:0}
+.use{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mid)}
+.use b{color:var(--ink);font-weight:700}
+.msg{font-size:13px;line-height:18px;color:var(--ink)}.msg+.msg{color:var(--mid)}
+.r.s{height:calc(41px*var(--f));grid-template-rows:auto 1fr}
+.r.m{height:calc(27px*var(--f));padding-top:0;display:grid;grid-template-rows:1fr}.r.m .l{grid-template-columns:40px 143px 42px 53px}
+.r.m .nm{font-size:13px}
+.r.m .one{display:flex;gap:10px;align-items:center;height:16px}
+.big .l{grid-template-columns:44px 1fr 56px 60px}.big .l .v{font-size:19px}.big .l .v i{font-size:15px}.big .l time{font-size:15px}.big .l .k{font-size:15px}
+.big .r .t{height:22px}.big .r .t .nm{font-size:20px}.big .r.m .l{grid-template-columns:44px 1fr 56px 60px}.big .r.m .nm{font-size:15px}.big .msg{font-size:14px}
+.set h3{margin:0;font-size:20px;line-height:1;font-weight:700;position:absolute;left:10px;top:14px}
+.set .hint{position:absolute;left:10px;top:38px;font-size:13px;color:var(--mid)}
+.set .sw{position:absolute;left:10px;right:10px;top:62px;border-bottom:1px solid var(--line)}
+.w .sw button{display:flex;justify-content:space-between;align-items:center;width:100%;height:54px;background:none;border:0;border-top:1px solid var(--line);color:var(--c);font-size:20px;letter-spacing:.02em}
+.w .sw button:hover{background:var(--ghost);color:var(--c)}
+.w .sw button:focus-visible{outline-offset:-2px}
+.sw .st{width:52px;text-align:center;font-size:15px;line-height:1;padding:6px 0;box-shadow:inset 0 0 0 2px var(--c);background:var(--c);color:var(--bg)}
+.w .sw button[aria-checked=false]{color:var(--mid)}.sw [aria-checked=false] .st{background:none;color:var(--mid);box-shadow:inset 0 0 0 1px var(--mid)}
+.compact .set h3{left:8px;top:8px;font-size:15px}.compact .set .hint{left:auto;right:8px;top:9px;font-size:12px}
+.compact .set .sw{left:8px;right:8px;top:28px;border:0;display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.compact .sw button{width:auto;height:26px;border:1px solid var(--line);padding:0 0 0 5px;font-size:12px}
+.compact .sw .st{width:28px;font-size:12px;padding:0;height:24px;line-height:24px;box-shadow:none}.compact .sw [aria-checked=false] .st{box-shadow:none}
+.grid.one{grid-template-columns:1fr}.q svg{width:100%}.grid.one .q{grid-template-columns:50px 1fr auto;column-gap:8px}.grid.one .q .nm,.grid.one .k{font-size:13px}
+.yard{position:absolute;left:0;right:0;bottom:62px;color:var(--ink)}.yard .dog{margin:auto}
+.foot{position:absolute;left:10px;right:10px;bottom:10px;height:36px;display:flex;justify-content:space-between;align-items:center}
+.foot p{font-size:13px;line-height:1.35}.foot small{display:block;font-size:12px;color:var(--mid)}
+.foot>div{display:flex;gap:6px}
+.main .foot button{width:108px;height:36px}
+.w .foot .gear{background:var(--bg);color:var(--ink);border-width:1px;font-size:14px;letter-spacing:.02em}.w .foot .gear:hover{background:var(--ghost)}
+.main .foot .gear{width:76px}
+
+.compact .hero{left:8px;right:8px;top:6px;height:42px}
+.compact .hero .tag{font-size:13px;padding:2px 5px}
+.compact .hero .nm{top:20px;font-size:20px}
+.compact .hero .dog{left:80px;top:1px}
+.compact .hero .v{font-size:30px}
+.compact .hero .note{left:auto;right:72px;top:3px;text-align:right;line-height:1.2;font-size:12px}
+.compact .hero.wide .note{left:0;right:0;top:20px;text-align:left;font-size:14px;color:var(--ink)}
+.grid{position:absolute;left:8px;right:8px;top:47px;display:grid;grid-template-columns:1fr 1fr;column-gap:12px;row-gap:2px;padding-top:4px;border-top:1px solid var(--line)}
+.q{display:grid;grid-template-columns:43px 1fr auto;column-gap:4px;align-items:center;height:16px}
+.q .nm{font-size:12px;letter-spacing:0}.q .v{font-size:13px}.q .v.inv{padding:1px 1px 1px 0;margin:-1px 0}
+.q .tag{font-size:12px;padding:1px 4px;justify-self:start}
+.q .s{grid-column:2/4;font-size:12px;color:var(--mid);text-align:right}
+.compact .foot{left:8px;right:4px;bottom:4px;height:28px}
+.compact .foot p{font-size:12px}.compact .foot small{display:inline;font-size:12px}
+.compact .foot button{width:88px;height:28px;font-size:14px}.compact .foot .gear{width:34px;font-size:13px}
+.compact .foot>div{gap:4px}
+.compact .foot button:focus-visible{outline-offset:-5px;outline-color:var(--bg)}.compact .foot .gear:focus-visible{outline-color:var(--ink);outline-offset:-3px}
+.compact .foot button[aria-disabled=true]:focus-visible{outline-color:var(--ink)}
+
+.run{animation:run 1.2s steps(16,end) infinite}
+@keyframes run{to{transform:translateX(80%)}}
+.fa{animation:leg .4s steps(1,end) infinite}.fb{opacity:0;animation:leg .4s -.2s steps(1,end) infinite}
+@keyframes leg{0%{opacity:1}50%,100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.run,.fa,.fb{animation:none}.run{transform:translateX(40%)}}
+@media(max-width:360px){main{padding-inline:0}h1,main>p,h2{padding-inline:12px}}
+</style></head><body><main>
+<h1>AI limits: pocket LCD</h1>
+<p>Sample numbers, shown at real size.</p>
+<div class="states" id="states"></div>
+</main>
+<script>
+{
+const H=3600,D=86400,M=60,T0=Date.now();
+// SAMPLE NUMBERS. Each limit is [percent left, seconds until it resets].
+const base=()=>({
+ claude:{five:[62,2*H+14*M],week:[41,3*D+6*H]},
+ chatgpt:{week:[73,5*D+11*H]},
+ gemini:{five:[46,47*M],week:[55,2*D+19*H]},
+ grok:{week:[34,D+8*H],used:[['Chat',38],['Imagine',19],['Voice',9]]},
+ muse:{week:[52,4*D+3*H]}});
+const NAMES={claude:'Claude',chatgpt:'ChatGPT',gemini:'Gemini',grok:'Grok',muse:'Muse'},IDS=Object.keys(NAMES),LOW=15;
+// Limits each plan has. ChatGPT Pro, SuperGrok and Muse are weekly only.
+const LIMITS={claude:['five','week'],chatgpt:['week'],gemini:['five','week'],grok:['week'],muse:['week']};
+const SIZE={claude:58,chatgpt:41,gemini:58,grok:58,muse:27};
+const mod=f=>{const d=base();f(d);return d};
+const STATES=[
+ ['Normal',base()],
+ ['Almost out',mod(d=>d.gemini.five=[8,47*M])],
+ ['Fully used',mod(d=>d.claude.five=[0,H+12*M])],
+ ['Checking now',base(),{checking:1}],
+ ['Signed out of one AI',mod(d=>d.gemini={out:1})],
+ ['One AI couldn\u2019t be read',mod(d=>d.grok={fail:1,last:34,at:'12:10 AM'})],
+ ['First open',null],
+ ['Settings',base(),{set:1}],
+ ['Three AIs shown',base(),{on:['claude','chatgpt','grok']}],
+ ['Light version',mod(d=>d.gemini.five=[8,47*M]),{light:1}]];
+
+const p2=n=>String(n).padStart(2,'0');
+const fmt=s=>{const m=Math.max(0,Math.ceil(s/60)),d=Math.floor(m/1440),h=Math.floor(m%1440/60);return m===0?'now':d?d+'d '+h+'h':h+'h '+p2(m%60)+'m'};
+const time=s=>`<time data-cd="${s}">${fmt(s-(Date.now()-T0)/1000)}</time>`;
+const low=n=>n>0&&n<=LOW;
+const pct=(n,inv)=>`<span class="v${inv?' inv':''}"><b${n===100?' class="f"':''}><span>${n}</span></b><i>%</i></span>`;
+const blank='<span class="v off" aria-hidden="true"><b>8</b><i>%</i></span>';
+// One block is 5%. The last lit block is cut to the exact percent.
+const meter=(n,w=143,h=10,k=20)=>{const s=w/k,b=s-1.4;let g='',o='';
+ for(let i=0;i<k;i++){g+=`M${(i*s).toFixed(2)} 0h${b.toFixed(2)}v${h}h-${b.toFixed(2)}z`;const f=Math.min(1,Math.max(0,n*k/100-i));if(f>0)o+=`M${(i*s).toFixed(2)} 0h${(b*f).toFixed(2)}v${h}h-${(b*f).toFixed(2)}z`}
+ return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path class="gh" d="${g}"/><path class="on" d="${o}"/></svg>`};
+const sweep=(w=143,h=10,k=20)=>{const s=w/k;let g='',o='';for(let i=0;i<k;i++)g+=`M${(i*s).toFixed(2)} 0h${(s-1.4).toFixed(2)}v${h}h-${(s-1.4).toFixed(2)}z`;for(let i=0;i<k/5;i++)o+=`M${(i*s).toFixed(2)} 0h${(s-1.4).toFixed(2)}v${h}h-${(s-1.4).toFixed(2)}z`;
+ return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path class="gh" d="${g}"/><g class="run" style="transform-box:view-box"><path class="on" d="${o}"/></g></svg>`};
+// The dog. Each pose is one LCD frame, and moves swap frames.
+const HEAD=e=>`<path fill-rule="evenodd" d="M8 2H20V19H8V17.500H1V8H8Z${e?'M11 7V11H14V7Z':'M10 9V10.300H15V9Z'}M1 11.200H4V9.800H1ZM5 14.200H10V13H5Z"/><path d="M21.500 2H25L28.500 6V17H23.500L21.500 15Z"/>`;
+const TAIL={up:'M37 21 41 16V0H43.500V17L42 21ZM45 0 54 5.500 45 11Z',l:'M37 21 39.500 16 34.500 1.500 37 .7 42.300 16.500 42 21ZM38.600 .5 48.800 2.700 42 10.800Z',r:'M37 21 41 16 45.500 1 48 1.800 43.500 17 42 21ZM49.500 2.200 56.500 10.200 46.200 12.800Z'};
+const LEGS='M13 30.500H17.500V41H11.500V38.500H13ZM20 30.500H24.500V41H18.500V38.500H20ZM31 30.500H35.500V41H29.500V38.500H31ZM37.500 30.500H42V41H36.500V38.500H37.500Z';
+const P=(d,c='')=>`<path${c?` class="${c}"`:''} d="${d}"/>`,G=(t,h)=>`<g transform="${t}">${h}</g>`;
+const stand=(eye=1,t='up',head='')=>G(head||'rotate(0)',HEAD(eye))+P('M13 20.500H42V31H13Z')+P(TAIL[t])+P(LEGS);
+const sit=(eye=1,t='up')=>HEAD(eye)+P('M13 20.500H26L40 31V41H24V38.500H27L17.500 32V41H11.500V38.500H13Z')+G('translate(0 17)',P(TAIL[t]));
+const lie=eye=>G('translate(0 17)',HEAD(eye))+P('M30 27H42V41H3V38H21L30 36Z')+G('translate(0 7)',P(TAIL.up));
+const POSE={stand:()=>stand(),blink:()=>stand(0),wl:()=>stand(1,'l'),wr:()=>stand(1,'r'),tilt:()=>stand(1,'up','rotate(-11 20 18)'),hop:()=>G('translate(0 -4)',stand(1,'l')),
+ sit:()=>sit(),sitb:()=>sit(0),sl:()=>sit(1,'l'),sr:()=>sit(1,'r'),lie:()=>lie(1),nap:()=>lie(0)};
+const rep=(n,...f)=>Array(n).fill(f).flat();
+const MOVES={
+ wag:rep(5,['wl',150],['wr',150]),
+ sit:[['sit',1500],['sitb',150],['sit',900],...rep(3,['sl',160],['sr',160]),['sit',900]],
+ lie:[['sit',400],['lie',1300],['nap',1800],['lie',500],['sit',400]],
+ blink:[['blink',140],['stand',180],['blink',140]],
+ tilt:[['tilt',900],['blink',140],['tilt',500]],
+ hop:[['hop',150],['stand',150],['hop',150],['stand',250],...rep(2,['wl',150],['wr',150])]};
+const BAG=['wag','wag','sit','sit','lie','blink','tilt','hop'];
+const dog=(w,run)=>`<svg class="dog" width="${w}" height="${Math.round(w*.76)}" viewBox="0 0 54 41" aria-hidden="true"><g class="on">${run?HEAD(1)+P('M13 20.500H42V31H13Z')+P(TAIL.up)+P(LEGS,'fa')+P('M13 30.500H18L14 41H7V38.500H10ZM20 30.500H25L28 41H22ZM31 30.500H36L32 41H25V38.500H28ZM37 30.500H42L47 41H41Z','fb'):POSE.stand()}</g></svg>`;
+const still=matchMedia('(prefers-reduced-motion:reduce)'),wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function live(w,first){let last='';await wait(first);
+ for(;;){
+  let m;do m=BAG[Math.floor(Math.random()*BAG.length)];while(m===last);last=m;
+  const g=w.body.querySelector('.dog .on');
+  if(g&&!w.o.checking&&!still.matches&&!document.hidden){
+   for(const [p,ms] of MOVES[m]){if(!g.isConnected||still.matches)break;g.dataset.pose=p;g.innerHTML=POSE[p]();await wait(ms)}
+   if(g.isConnected){g.dataset.pose='stand';g.innerHTML=POSE.stand()}}
+  await wait(1800+Math.random()*4200)}}
+
+// An AI's number is the lower of its limits. Muse only leads when no other AI has a number.
+const tight=a=>!a||a.out||a.fail?null:['five','week'].filter(k=>a[k]).map(k=>({k,n:a[k][0],s:a[k][1]})).sort((x,y)=>x.n-y.n||y.s-x.s)[0];
+const leader=(d,on)=>{const all=on.map(id=>({id,...tight(d[id])})).filter(x=>x.k),main=all.filter(x=>x.id!=='muse');return (main.length?main:all).sort((x,y)=>y.n-x.n||x.s-y.s)[0]};
+const group=on=>on.length===1?NAMES[on[0]]:'All '+['','','two','three','four','five'][on.length];
+
+function hero(d,o,c,on){
+ if(o.checking)return `<div class="hero"><span class="tag">Checking</span><span class="nm">${group(on)}</span>${c?'':'<span class="note">This takes a few seconds</span>'}${dog(c?34:56,1)}${blank}</div>`;
+ if(!d)return `<div class="hero wide"><span class="tag o">Not checked yet</span>${c?'':`<span class="nm">${group(on)}</span>`}<span class="note">Press Check all to see what\u2019s left</span>${dog(c?36:56).replace('class="dog"','class="dog" style="left:auto;right:0"')}</div>`;
+ const L=leader(d,on);
+ if(!L)return `<div class="hero wide"><span class="tag o">No readings</span><span class="note">Sign in or check all again</span></div>`;
+ const none=L.n===0,w=none?'first one back':L.k==='five'?'5-hour limit':'week limit';
+ return `<div class="hero" style="--c:var(--${L.id})"><span class="tag">${none?'None left':on.length>1?'Most left':'Left'}</span><span class="nm">${NAMES[L.id]}</span><span class="note">${c?w+'<br>resets '+time(L.s):w+', resets in '+time(L.s)}</span>${none?'':dog(c?36:56)}${pct(L.n)}</div>`}
+
+const line=(k,x,o)=>{const lab=k==='five'?'5-hour':'Week';
+ if(o.checking)return `<div class="l"><span class="k">${lab}</span>${sweep()}${blank}<span class="x"></span></div>`;
+ if(!x)return `<div class="l"><span class="k">${lab}</span>${meter(0)}${blank}<span class="x"></span></div>`;
+ return `<div class="l"><span class="k">${lab}</span>${meter(x[0])}${pct(x[0],x[0]<=LOW)}${time(x[1])}</div>`};
+
+function row(id,a,o){const c=`style="--c:var(--${id})"`,nm=`<span class="nm">${NAMES[id]}</span>`,muse=id==='muse';
+ const lims=LIMITS[id];
+ if(muse){if(a&&a.out||a&&a.fail)return `<div class="r m" ${c}><div class="one">${nm}<span class="tag o">${a.out?'Signed out':'No reading'}</span></div></div>`;
+  return `<div class="r m" ${c}>${line('week',a&&a.week,o).replace('<span class="k">Week</span>',nm+'<span class="sr">week</span>').replace('</span><span class="sr">week</span>','<span class="sr"> week</span></span>')}</div>`}
+ if(SIZE[id]===41&&a&&(a.out||a.fail)&&!o.checking)return `<div class="r s" ${c}><div class="t">${nm}<span class="tag o">${a.out?'Signed out':'No reading'}</span></div><p class="msg">${a.out?'Sign in to '+NAMES[id]+', then press Check all.':'Couldn\u2019t read '+NAMES[id]+'. Check all to try again.'}</p></div>`;
+ if(a&&a.out&&!o.checking)return `<div class="r" ${c}><div class="t">${nm}<span class="tag o">Signed out</span></div><p class="msg">Sign in to ${NAMES[id]} in your browser,</p><p class="msg" style="color:var(--ink)">then press Check all.</p></div>`;
+ if(a&&a.fail&&!o.checking)return `<div class="r" ${c}><div class="t">${nm}<span class="tag o">No reading</span></div><p class="msg">Couldn\u2019t read ${NAMES[id]}. Check all to try again.</p><p class="msg">Last seen: ${a.last}% left at ${a.at}</p></div>`;
+ let tag='';if(a&&!o.checking){const t=tight(a);tag=t.n===0?'<span class="tag">Used up</span>':low(t.n)?'<span class="tag">Low</span>':''}
+ let h=`<div class="r${SIZE[id]===41?' s':''}" ${c}><div class="t">${nm}${tag}</div>`+lims.map(k=>line(k,a&&a[k],o)).join('');
+ if(id==='grok'&&a&&a.used&&!o.checking)h+=`<div class="use"><span>Used <b>${a.used.reduce((s,x)=>s+x[1],0)}%</b></span>${a.used.map(x=>`<span>${x[0]} <b>${x[1]}%</b></span>`).join('')}</div>`;
+ return h+'</div>'}
+
+function cell(id,a,o,wide){const W=wide?143:42,K=wide?20:10;const nm=`<span class="nm">${NAMES[id]}</span>`,c=`style="--c:var(--${id})"`;
+ if(o.checking)return `<div class="q" ${c}>${nm}${sweep(W,9,K)}${blank}</div>`;
+ if(!a)return `<div class="q" ${c}>${nm}${meter(0,W,9,K)}${blank}</div>`;
+ if(a.out||a.fail)return `<div class="q" ${c}>${nm}<span class="s">${a.out?'Signed out':'No reading'}</span></div>`;
+ const t=tight(a);return `<div class="q" ${c}>${nm}${t.n===0?'<span class="tag" style="padding-inline:2px;letter-spacing:0">Used up</span>':low(t.n)?'<span class="tag">Low</span>':meter(t.n,W,9,K)}${pct(t.n,t.n<=LOW)}</div>`}
+
+function settings(on,c){const one=on.length===1;
+ return `<div class="set"><h3>Show these AIs</h3><p class="hint" role="status">${one?'Keep at least one on':c?'':'Turn off any you don\u2019t use'}</p><div class="sw">${IDS.map(i=>{const y=on.includes(i);return `<button type="button" role="switch" data-ai="${i}" aria-checked="${y}"${y&&one?' aria-disabled="true"':''} style="--c:var(--${i})"><span>${NAMES[i]}</span><span class="st" aria-hidden="true">${y?'On':'Off'}</span></button>`}).join('')}</div></div>`}
+
+function draw(w){const {d,o,c,at}=w,on=w.p.on,L=d&&!o.checking&&leader(d,on);
+ w.when.innerHTML=(at?'Checked '+at:'Never checked')+(c?' <small>\u00b7 Sample</small>':'<small>Sample numbers</small>');
+ w.gear.hidden=!!w.set;w.gear.setAttribute('aria-disabled',!!o.checking);
+ w.btn.textContent=w.set?'Done':o.checking?'Checking':'Check all';w.btn.setAttribute('aria-disabled',!!o.checking&&!w.set);
+ if(w.set){w.body.innerHTML=settings(on,c);return}
+ if(c){const rest=(L&&on.length>1?on.filter(i=>i!==L.id):on).slice(0,4);
+  w.body.innerHTML=hero(d,o,c,on)+(L&&on.length===1
+   ?`<div class="grid one" style="--c:var(--${L.id})">${['five','week'].filter(k=>d[L.id][k]).map(k=>`<div class="q"><span class="k">${k==='five'?'5-hour':'Week'}</span>${meter(d[L.id][k][0],143,9)}${pct(d[L.id][k][0],d[L.id][k][0]<=LOW)}</div>`).join('')}</div>`
+   :`<div class="grid${rest.length<3?' one':''}">${rest.map(i=>cell(i,d&&d[i],o,rest.length<3)).join('')}</div>`);return}
+ const units=on.reduce((n,i)=>n+(SIZE[i]),0),f=Math.min(2.4,261/units);
+ const yard=261-units*f>90;
+ w.body.innerHTML=(yard?hero(d,o,c,on).replace(/<svg class="dog".*?<\/svg>/,''):hero(d,o,c,on))+`<div class="hd" aria-hidden="true"><span>left</span><span>resets in</span></div><div class="rows${f>=1.25?' big':''}" style="--f:${f.toFixed(3)}">${on.map(i=>row(i,d&&d[i],o)).join('')}</div>`+(yard?`<div class="yard" style="--c:var(--${on[0]})">${dog(130,o.checking)}</div>`:'')}
+
+const clock=()=>{const n=new Date();return (n.getHours()%12||12)+':'+p2(n.getMinutes())+' '+(n.getHours()<12?'AM':'PM')};
+function mount(parent,d,o,c,p){
+ const win=document.createElement('div');win.className='win'+(o.light?' lt':'');
+ win.innerHTML=`<div class="bar" aria-hidden="true"><span>AI limits</span><span>\u2013\u2002\u25a1\u2002\u00d7</span></div><div class="w ${c?'compact':'main'}" role="group" aria-label="AI limits, ${c?'compact':'main'} view"><div class="body"></div><div class="foot"><p></p><div><button type="button" class="gear" aria-label="Settings">${c?'Set':'Settings'}</button><button type="button" class="go"></button></div></div><span class="sr" role="status"></span></div>`;
+ parent.append(win);
+ const w={d,o:{...o},c,at:d?'1:24 AM':'',body:win.querySelector('.body'),when:win.querySelector('.foot p'),btn:win.querySelector('.go'),gear:win.querySelector('.gear'),p,set:o.set,say:win.querySelector('[role=status]')};
+ p.ws.push(w);draw(w);live(w,700+Math.random()*2500);
+ w.gear.onclick=()=>{if(w.o.checking)return;w.set=true;draw(w);w.body.querySelector('.sw button').focus()};
+ w.body.onclick=e=>{const b=e.target.closest('[data-ai]');if(!b)return;const i=b.dataset.ai,y=p.on.includes(i);if(y&&p.on.length===1)return;
+  p.on=IDS.filter(x=>x===i?!y:p.on.includes(x));if(p.save)try{localStorage.setItem(KEY,p.on.join())}catch{}
+  p.ws.forEach(draw);w.body.querySelector(`[data-ai=${i}]`).focus()};
+ win.onkeydown=e=>{if(e.key==='Escape'&&w.set){w.set=false;draw(w);w.gear.focus()}};
+ w.btn.onclick=()=>{if(w.set){w.set=false;draw(w);w.gear.focus();return}if(w.o.checking)return;w.o.checking=1;w.say.textContent='Checking '+group(p.on);draw(w);
+  setTimeout(()=>{w.o.checking=0;w.d=w.d||base();w.at=clock();draw(w);const L=leader(w.d,p.on);w.say.textContent=L?`${NAMES[L.id]} has the most left, ${L.n}%`:'No readings'},1800)}}
+
+const KEY='ai-limits-shown';let saved=null;try{saved=(localStorage.getItem(KEY)||'').split(',').filter(i=>IDS.includes(i))}catch{}
+const root=document.getElementById('states');
+for(const [name,d,o={}] of STATES){const s=document.createElement('section');s.innerHTML='<h2></h2><div class="pair"></div>';s.firstChild.textContent=name;root.append(s);const save=name==='Normal',p={on:o.on||(save&&saved&&saved.length?saved:IDS),save,ws:[]};mount(s.lastChild,d,o,false,p);mount(s.lastChild,d,o,true,p)}
+setInterval(()=>{const e=(Date.now()-T0)/1000;for(const t of document.querySelectorAll('time')){const s=fmt(t.dataset.cd-e);if(t.textContent!==s)t.textContent=s}},1000);
+}
+</script></body></html>
