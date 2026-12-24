@@ -332,8 +332,10 @@ const KEY='ai-limits-v3',LIVE=['chatgpt','grok','claude'],host=document.getEleme
 let store={auto:true,on:IDS,read:{},at:null,live:[]};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.read)store={...store,...s,on:(s.on||[]).filter(i=>IDS.includes(i))};if(!store.on.length)store.on=IDS}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch{}};
+// Widgets before v3.6 save live readings without the resets.
+const older=a=>a.src==='live'&&!('resets' in a);
 // Two open widgets share one saved copy, so neither undoes the other's changes.
-addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;try{const s=JSON.parse(e.newValue);store={...store,...s,on:s.on.filter(i=>IDS.includes(i))};if(!store.on.length)store.on=IDS;p.on=store.on;p.auto=store.auto;if(!w.set&&!w.up&&!w.o.checking)show()}catch{}});
+addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;try{const s=JSON.parse(e.newValue);for(const id in s.read){const a=s.read[id],b=store.read[id];if(older(a)&&b&&b.resets)a.resets=b.resets}store={...store,...s,on:s.on.filter(i=>IDS.includes(i))};if(!store.on.length)store.on=IDS;p.on=store.on;p.auto=store.auto;if(!w.set&&!w.up&&!w.o.checking)show()}catch{}});
 const clock=t=>{const n=new Date(t);return (n.getHours()%12||12)+':'+p2(n.getMinutes())+' '+(n.getHours()<12?'AM':'PM')};
 const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<1?'just now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h ago':Math.floor(m/1440)+'d ago'};
 const problems={},asked={};
@@ -358,14 +360,14 @@ const pause=ms=>new Promise(r=>{setTimeout(r,ms);if(win()!==window)win().setTime
 async function ask(ids,auto){try{const r=await fetch('/check',{method:'POST',headers:{'content-type':'application/json','x-ai-limits':'1'},body:JSON.stringify({ids,auto})});return r.ok?await r.json():null}catch{return null}}
 // Updating by itself: ChatGPT and Grok every 5 minutes and Claude every 10, only while the widget is open. Failures wait longer each time, up to an hour.
 const MIN=6e4,EVERY=id=>id==='claude'?10*MIN:5*MIN,due={},fails={};
-for(const id of LIVE){const a=store.read[id];due[id]=a&&a.src==='live'?a.t+EVERY(id):0}
+for(const id of LIVE){const a=store.read[id];due[id]=a&&a.src==='live'&&!older(a)?a.t+EVERY(id):0}
 function take(ids,res,auto){
  for(const id of ids){asked[id]=1;const a=res&&res[id],had=store.read[id],good=a&&(a.five||a.week),bad=!res||a&&!good&&!a.missing;
   fails[id]=bad?(fails[id]||0)+1:0;due[id]=Date.now()+Math.min(60*MIN,EVERY(id)*2**fails[id]);
   // One missed automatic check doesn't hide a recent number.
   if(auto&&bad&&!(a&&a.out)&&had&&!isOld(had)&&Date.now()-had.t<30*MIN)continue;
   delete problems[id];
-  if(good){const t=a.t||Date.now();if(!had||t>=had.t||had.t>Date.now())store.read[id]={five:a.five,week:a.week,resets:a.resets,src:'live',t,used:null};if(!store.live.includes(id))store.live.push(id)}
+  if(good){const t=a.t||Date.now();if(!had||t>=had.t||had.t>Date.now())store.read[id]={five:a.five,week:a.week,resets:a.resets||null,src:'live',t,used:null};if(!store.live.includes(id))store.live.push(id)}
   else if(a&&a.missing||!res)store.live=store.live.filter(i=>i!==id);
   else if(a)problems[id]={[a.out?'out':'fail']:1,why:a.why}}
  if(!auto||res&&ids.some(i=>res[i]&&(res[i].five||res[i].week)))store.at=Date.now();

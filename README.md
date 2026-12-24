@@ -2,7 +2,7 @@
 
 A small desktop widget for Windows, styled like a pocket LCD game, that shows how much of your AI subscriptions you have used.
 
-<img src="docs/widget-main.png" width="340" alt="The widget with real numbers: Claude is the least used at 68% for the week, ChatGPT is high at 88%, and Grok is used up">
+<img src="docs/widget-main.png" width="340" alt="The widget with real numbers: Claude is the least used at 69% for the week, ChatGPT is high at 88% with 1 reset to use, and Grok is used up">
 
 ## [Download the widget](https://github.com/nolanbi/thelimitwidget/raw/main/AI-limits.mcpb)
 
@@ -34,7 +34,7 @@ Real numbers from real Claude, ChatGPT and Grok accounts, on December 24, 2026.
 
 | Make the window short for a compact view | Hide any AI in Settings |
 |---|---|
-| <img src="docs/widget-compact.png" width="340" alt="The compact view: Claude 68% used, ChatGPT high at 88%, Grok used up"> | <img src="docs/widget-settings.png" width="340" alt="Settings, with a switch for each AI and one for updating by itself"> |
+| <img src="docs/widget-compact.png" width="340" alt="The compact view: Claude 69% used, ChatGPT high at 88% with 1 reset, Grok used up"> | <img src="docs/widget-settings.png" width="340" alt="Settings, with a switch for each AI and one for updating by itself"> |
 
 ## What connects
 
