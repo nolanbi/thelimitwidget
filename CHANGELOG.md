@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.8 (2026-12-24)
+- Any number of open widget windows keep updating. Before, six or more made them all stop
+- Opening the widget again replaces the window that's already open, unless you're in the middle of something in it
+
 ## v3.7 (2026-12-24)
 - The top spot now says "Use next" instead of "Least used", and names the limit its number comes from. Each AI is ranked by its fullest limit
 - When a limit resets, that AI is checked again right away, so it isn't passed over

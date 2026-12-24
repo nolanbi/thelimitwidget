@@ -82,7 +82,7 @@ function readChatGPT() {
         }
       }
     });
-    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'ai_limits_widget', title: 'AI limits widget', version: '3.7.0' } } });
+    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'ai_limits_widget', title: 'AI limits widget', version: '3.8.0' } } });
   });
 }
 
@@ -206,6 +206,7 @@ const progress = id => ({ installed: !!TOOLS[id].find(), state: jobs[id]?.state 
 
 const HEAD = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
 const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const HOLD = 2;
 let open = 0, quit = null;
 const rest = ms => { clearTimeout(quit); if (inClaude) return; quit = setTimeout(() => { if (Object.values(jobs).some(j => j.state === 'installing')) return rest(5000); if (!open) process.exit(0); }, ms); };
 
@@ -220,7 +221,10 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && req.url === '/open') {
     if (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') return say(403, 'text/plain', 'No');
     res.writeHead(200, { ...HEAD, 'content-type': 'text/event-stream' });
-    res.write(`data: ${createHash('sha256').update(readFileSync(join(here, 'index.html'))).digest('hex').slice(0, 12)}\n\n`); // Which page this is, so an open widget notices an update.
+    // Chrome allows six connections here in total, so only the first few widgets hold one. The rest look in now and then, before the helper would stop.
+    const hold = open < HOLD;
+    res.write(`retry: ${hold ? 3000 : 10_000}\ndata: ${createHash('sha256').update(readFileSync(join(here, 'index.html'))).digest('hex').slice(0, 12)}\n\n`); // Which page this is, so an open widget notices an update.
+    if (!hold) return res.end();
     open++; clearTimeout(quit);
     req.on('close', () => { open--; rest(20_000); });
     return;
