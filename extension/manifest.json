@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "ai-limits-widget",
   "display_name": "AI limits",
-  "version": "3.6.2",
+  "version": "3.7.0",
   "description": "A small desktop widget that shows how much of your AI subscriptions you have used.",
   "long_description": "Shows how much of your limits you have used for Claude, ChatGPT, Gemini and Grok in a small window.\n\nChatGPT, Claude and Grok update by themselves. Press Connect once for each. Gemini can't connect, so its numbers are pasted in.\n\nThe widget opens when Claude starts. To open it again, go to http://localhost:4737 while Claude is running, or ask Claude to open AI limits.\n\nIt never opens the AI websites and never reads your sign-ins.",
   "author": {

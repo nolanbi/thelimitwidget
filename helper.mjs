@@ -82,7 +82,7 @@ function readChatGPT() {
         }
       }
     });
-    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'ai_limits_widget', title: 'AI limits widget', version: '3.6.2' } } });
+    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'ai_limits_widget', title: 'AI limits widget', version: '3.7.0' } } });
   });
 }
 
@@ -155,10 +155,11 @@ const last = {};
 const read = (id, auto) => {
   const c = last[id];
   // Pressing the button retries a failed read at once. The timer waits.
-  if (c && performance.now() - c.t < (auto ? AUTO_GAP[id] : c.bad ? 0 : GAP)) return c.answer;
+  // A reading is out of date once one of its limits resets, so that is worth one early check.
+  if (c && !(auto && Date.now() >= c.until) && performance.now() - c.t < (auto ? AUTO_GAP[id] : c.bad ? 0 : GAP)) return c.answer;
   const mine = last[id] = { t: performance.now() };
   const answer = mine.answer = Promise.resolve().then(READ[id]).catch(() => ({ why: 'Couldn\u2019t start its tool.' }))
-    .then(a => { mine.bad = !a.five && !a.week; return mine.bad ? a : { ...a, t: Date.now() }; });
+    .then(a => { mine.bad = !a.five && !a.week; mine.until = Math.min(...[a.five, a.week].map(x => x?.[1]).filter(t => t > Date.now())); return mine.bad ? a : { ...a, t: Date.now() }; });
   return answer;
 };
 
