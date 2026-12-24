@@ -4,13 +4,20 @@ permissions: { contents: read }
 jobs:
   probe:
     runs-on: windows-latest
-    timeout-minutes: 8
+    timeout-minutes: 9
+    env: { AI_LIMITS_NO_OPEN: '1' }
     steps:
+      - uses: actions/checkout@v4
       - shell: pwsh
         run: |
           $ErrorActionPreference='Continue'
-          powershell.exe -NoProfile -NonInteractive -Command "irm https://x.ai/cli/unified/install.ps1 | iex" 2>&1 | Select-Object -Last 1
-          $d="$HOME\.grok\docs\user-guide"
-          '=== SuperGrok in docs'; Select-String -Path "$d\*.md" -Pattern 'SuperGrok|cursor\.com|Cursor login|Cursor account' | Select-Object -First 25 | % { $_.Filename + ':' + $_.LineNumber + ' ' + $_.Line.Substring(0,[Math]::Min(900,$_.Line.Length)) }
-          '=== grok usage section'; Get-Content "$d\17-sessions.md" | Select-Object -Skip 322 -First 45
-          '=== real disk use'; $a=(Get-PSDrive C).Free; Remove-Item "$HOME\.grok" -Recurse -Force; "MB freed: " + [int](((Get-PSDrive C).Free-$a)/1MB)
+          Start-Process node -ArgumentList 'helper.mjs' -WindowStyle Hidden; Start-Sleep 3
+          $h=@{ Origin='http://localhost:4737'; 'x-ai-limits'='1' }
+          function Con($id,$start) { Invoke-RestMethod http://localhost:4737/connect -Method Post -Headers $h -Body (@{id=$id;start=$start}|ConvertTo-Json) }
+          foreach ($id in 'claude','grok') { "=== $id"; $t=Get-Date; $null=Con $id $true; $was=''
+            for ($i=0;$i -lt 170;$i++) { $s=Con $id $false; if ($s.state -ne $was) { "$([int]((Get-Date)-$t).TotalSeconds)s $($s|ConvertTo-Json -Compress)"; $was=$s.state }; if ($s.state -in 'signin','failed','done') { break }; Start-Sleep 1 }
+            Start-Sleep 8; (Con $id $false)|ConvertTo-Json -Compress
+            Get-CimInstance Win32_Process | ? { $_.Name -match 'claude|grok|agent' } | % { $_.Name + ' <- ' + $_.ExecutablePath }
+            Get-CimInstance Win32_Process | ? { $_.Name -match 'chrome|msedge|firefox' -and $_.CommandLine -match 'https://' } | % { ([regex]'https://[^/]+/[^?]*').Match($_.CommandLine).Value } | Select-Object -Unique }
+          '=== check'; Invoke-RestMethod http://localhost:4737/check -Method Post -Headers $h -Body '{"ids":["claude","grok"]}' | ConvertTo-Json -Compress
+          'claude MB: ' + [int]((Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Recurse -Filter claude.exe | Measure-Object Length -Sum).Sum/1MB)

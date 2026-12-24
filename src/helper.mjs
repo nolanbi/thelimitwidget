@@ -22,7 +22,7 @@ const LIMIT = 20_000;
 const onPath = name => {
   for (const dir of (process.env.PATH || '').split(win ? ';' : ':')) {
     const f = join(dir, win ? `${name}.exe` : name);
-    if (dir && existsSync(f)) return f;
+    if (dir && !/\\WindowsApps\\?$/i.test(dir) && existsSync(f)) return f; // Those are app shortcuts, not tools.
   }
 };
 const newest = files => files.filter(existsSync).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0];
@@ -38,7 +38,8 @@ function findCodex() {
 // Tests point these at stand-ins.
 const findGrok = () => process.env.AI_LIMITS_GROK ? newest([process.env.AI_LIMITS_GROK]) : newest([join(homedir(), '.grok', 'bin', win ? 'grok.exe' : 'grok')]) || onPath('grok');
 
-const findClaude = () => process.env.AI_LIMITS_CLAUDE ? newest([process.env.AI_LIMITS_CLAUDE]) : newest([join(homedir(), '.local', 'bin', win ? 'claude.exe' : 'claude')]) || onPath('claude');
+const findClaude = () => process.env.AI_LIMITS_CLAUDE ? newest([process.env.AI_LIMITS_CLAUDE]) : newest([join(homedir(), '.local', 'bin', win ? 'claude.exe' : 'claude'), join(local, 'Microsoft', 'WinGet', 'Links', 'claude.exe'),
+  join(local, 'Microsoft', 'WinGet', 'Packages', 'Anthropic.ClaudeCode_Microsoft.Winget.Source_8wekyb3d8bbwe', 'claude.exe')]) || onPath('claude');
 
 const clamp = n => Math.max(0, Math.min(100, Math.round(100 - n)));
 
@@ -153,13 +154,19 @@ const read = (id, auto) => {
   return answer;
 };
 
-// Connecting an AI, when the person presses Connect: get the company's own tool with the company's own install command,
-// then let that tool open the browser to sign in. The sign-in stays between the person, the browser and the tool.
+// Connecting an AI, when the person presses Connect: get the company's own tool with an official installer, then let
+// that tool open the browser to sign in. The sign-in stays between the person, the browser and the tool.
 const shell = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+const script = url => [shell, ['-NoProfile', '-NonInteractive', '-Command', `irm ${url} | iex`]];
+// winget is part of Windows. It comes first because Smart App Control stops the install scripts part way.
+const winget = id => [join(local, 'Microsoft', 'WindowsApps', 'winget.exe'), ['install', '--id', id, '-e', '--source', 'winget', '--silent', '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity']];
+const constrained = async () => win && /Constrained/.test((await run(shell, ['-NoProfile', '-NonInteractive', '-Command', '$ExecutionContext.SessionState.LanguageMode'])).out || '');
 const TOOLS = {
-  claude: { find: findClaude, install: 'irm https://claude.ai/install.ps1 | iex', login: ['auth', 'login'], update: async exe => { if (await version(exe) < CLAUDE_MIN) await run(exe, ['update'], { ms: 900_000 }); },
+  claude: { find: findClaude, install: [winget('Anthropic.ClaudeCode'), script('https://claude.ai/install.ps1')], login: ['auth', 'login'],
+    update: async exe => { if (await version(exe) < CLAUDE_MIN) await run(exe, ['update'], { ms: 900_000 }); },
     signedIn: async exe => { try { return JSON.parse((await run(exe, ['auth', 'status'])).out).loggedIn === true; } catch { return false; } } },
-  grok: { find: findGrok, install: 'irm https://x.ai/cli/unified/install.ps1 | iex', login: ['login'], signedIn: async () => { const a = await readGrok(); return !a.out; } },
+  grok: { find: findGrok, install: [script('https://x.ai/cli/unified/install.ps1')], login: ['login'],
+    blocked: 'Windows security on this PC stops Grok\u2019s installer. You can paste its numbers instead.', signedIn: async () => { const a = await readGrok(); return !a.out; } },
 };
 const jobs = {};
 function connect(id) {
@@ -173,8 +180,8 @@ function connect(id) {
     if (!exe) {
       const fake = process.env.AI_LIMITS_INSTALL;
       if (!win && !fake) return set({ state: 'failed', why: 'Install its tool first, then press Connect.' });
-      await run(fake || shell, fake ? [id] : ['-NoProfile', '-NonInteractive', '-Command', tool.install], { ms: 900_000 });
-      if (!(exe = tool.find())) return set({ state: 'failed', why: 'It didn\u2019t install. Check your internet connection and try again.' });
+      for (const [cmd, args] of fake ? [[fake, [id]]] : tool.install) { await run(cmd, args, { ms: 900_000 }); if (tool.find()) break; }
+      if (!(exe = tool.find())) return set({ state: 'failed', why: tool.blocked && await constrained() ? tool.blocked : 'It didn\u2019t install. Check your internet connection and try again.' });
     }
     await tool.update?.(exe);
     set({ state: 'signin' });
