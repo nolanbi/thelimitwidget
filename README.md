@@ -2,7 +2,7 @@
 
 A small desktop widget for Windows, styled like a pocket LCD game, that shows how much of your AI subscriptions you have left.
 
-![The widget showing four AIs](docs/widget.png)
+<img src="docs/widget-main.png" width="340" alt="The widget with real numbers: Claude has the most left at 34% for the week, ChatGPT is low at 12%, and Grok is used up">
 
 ## [Download the widget](https://github.com/nolanbi/thelimitwidget/raw/main/AI-limits.mcpb)
 
@@ -28,6 +28,14 @@ In Claude, open **Settings > Desktop app** and press **Manage** next to **Extens
 Open <http://localhost:4737> while Claude is running, or ask Claude to "open AI limits". It also opens each time Claude starts. You can turn that off in the extension's settings.
 </details>
 
+## What it looks like
+
+Real numbers from real Claude, ChatGPT and Grok accounts, on December 24, 2026.
+
+| Make the window short for a compact view | Hide any AI in Settings |
+|---|---|
+| <img src="docs/widget-compact.png" width="340" alt="The compact view: Claude 34%, ChatGPT low at 12%, Grok used up"> | <img src="docs/widget-settings.png" width="340" alt="Settings, with a switch for each AI and one for updating by itself"> |
+
 ## What connects
 
 | AI | What Connect does | Updates |
@@ -41,7 +49,7 @@ You never have to use Claude Code or Grok Build. Nothing is installed until you 
 
 It updates only while the widget is open. In **Settings** you can hide an AI or turn automatic updates off.
 
-**What has been tested:** ChatGPT's numbers with a real account. Connect's installs and sign-in pages on a Windows test machine. Reading Claude and Grok has only been tested with stand-ins so far, and so has running inside the Claude app.
+**What has been tested:** Connect, Check all and automatic updates with real ChatGPT, Claude and Grok accounts, on a Windows 11 PC that uses Smart App Control. That PC [runs it without the Claude app](#run-it-without-the-claude-app). Installing it inside the Claude app has only been tested with a stand-in.
 
 ## Privacy and account safety
 
