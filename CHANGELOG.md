@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.4.1 (2026-12-24)
+- A widget left open during an update switches to the new version by itself
+- Grok's sign-in hint names both companies its page may show
+
 ## v3.4 (2026-12-24)
 - Connect button for Claude and Grok. It installs the company's own tool, opens its sign-in in your browser, and the numbers appear. No typing
 - Connect appears as soon as the widget opens, and again if a sign-in expires

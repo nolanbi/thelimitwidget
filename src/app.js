@@ -102,11 +102,13 @@ floatBtn.onclick=async()=>{const f=await documentPictureInPicture.requestWindow(
 addEventListener('resize',fit);
 
 // Tells the helper the widget is open, so it can stop itself when it closes.
-if(location.protocol==='http:')new EventSource('/open');
+// After an update the page is a different one, so the widget reloads, once nothing is open or floating.
+let page='',stale=false;
+if(location.protocol==='http:')new EventSource('/open').onmessage=e=>{stale=!!page&&e.data!==page;page=page||e.data};
 // Chrome ignores the size it is asked for when it is already running. This does nothing in an ordinary tab.
 if(outerWidth>700)resizeTo(352,500);
 show();fit();live(w,900);
 // Closing the floating window stops its timers, so the beat starts again in this one.
 let life=0;
-function beat(me,n=0){if(me!==life)return;tick(el);auto();if(n%30===0&&!w.set&&!w.up&&!w.o.checking&&!$('.dog .on[data-pose]:not([data-pose=stand])'))show();win().setTimeout(()=>beat(me,n+1),1000)}
+function beat(me,n=0){if(me!==life)return;if(stale&&!w.up&&!w.set&&!w.o.checking&&win()===window){location.reload();return}tick(el);auto();if(n%30===0&&!w.set&&!w.up&&!w.o.checking&&!$('.dog .on[data-pose]:not([data-pose=stand])'))show();win().setTimeout(()=>beat(me,n+1),1000)}
 beat(life);

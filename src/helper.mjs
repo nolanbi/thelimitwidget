@@ -3,6 +3,7 @@
 // and every few minutes while the widget is open. You can turn the timer off in Settings.
 // It never opens a website, never reads a login file and sends nothing anywhere.
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -75,7 +76,7 @@ function readChatGPT() {
         }
       }
     });
-    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'ai_limits_widget', title: 'AI limits widget', version: '3.4.0' } } });
+    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'ai_limits_widget', title: 'AI limits widget', version: '3.4.1' } } });
   });
 }
 
@@ -212,7 +213,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && req.url === '/open') {
     if (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') return say(403, 'text/plain', 'No');
     res.writeHead(200, { ...HEAD, 'content-type': 'text/event-stream' });
-    res.write(': hello\n\n');
+    res.write(`data: ${createHash('sha256').update(readFileSync(join(here, 'index.html'))).digest('hex').slice(0, 12)}\n\n`); // Which page this is, so an open widget notices an update.
     open++; clearTimeout(quit);
     req.on('close', () => { open--; rest(20_000); });
     return;
