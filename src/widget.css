@@ -101,6 +101,7 @@ time{white-space:nowrap}
 .w .up{position:relative;border:1px solid var(--c);background:var(--bg);color:var(--c);font-size:12px;letter-spacing:.03em;height:18px;padding:0 6px}
 .w .up::after{content:"";position:absolute;inset:-5px -8px}
 .w .up:hover{background:var(--c);color:var(--bg)}.w .up:focus-visible{outline-offset:1px}
+.sv{font-size:12px;color:var(--mid);white-space:nowrap}.sv b{color:var(--ink);font-weight:700}.big .sv{font-size:13px}.compact .foot .rd{display:block;color:var(--ink)}.compact .foot p{line-height:1.15}
 .r .t{gap:7px}.r .t>.tag{margin-left:auto}
 .r.m.wide{grid-template-columns:minmax(0,1fr) auto;column-gap:6px}.r.m.wide .l,.big .r.m.wide .l{grid-template-columns:40px minmax(0,1fr) 42px 44px;column-gap:6px}
 .r.m>.t{align-items:center}

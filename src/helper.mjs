@@ -72,11 +72,17 @@ function readChatGPT() {
             const k = x.windowDurationMins <= 600 ? 'five' : x.windowDurationMins >= 8640 && x.windowDurationMins <= 11520 ? 'week' : null;
             if (k) out[k] = [clamp(x.usedPercent), x.resetsAt ? x.resetsAt * 1000 : null];
           }
+          // Resets the person can use whenever they like. The widget only counts them, and never uses one.
+          const saved = all.rateLimitResetCredits, n = Number(saved?.availableCount);
+          if (n > 0) {
+            const ends = (saved.credits || []).filter(c => c?.status === 'available' && c.expiresAt).map(c => c.expiresAt * 1000);
+            out.resets = [n, ends.length ? Math.min(...ends) : null];
+          }
           end(out.five || out.week ? out : { why: 'ChatGPT didn\u2019t share its limits.' });
         }
       }
     });
-    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'ai_limits_widget', title: 'AI limits widget', version: '3.5.0' } } });
+    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'ai_limits_widget', title: 'AI limits widget', version: '3.6.0' } } });
   });
 }
 
