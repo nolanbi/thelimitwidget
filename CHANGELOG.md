@@ -2,6 +2,7 @@
 
 ## v3.3 (2026-12-24)
 - Installs with a double-click as a Claude desktop app extension. No Node.js install and no typing
+- Claude updates by itself every 10 minutes through Claude Code, with nothing to keep open. This replaces the status line
 - Opens when Claude starts, or when you ask Claude to open it
 - Opens at the right size when Chrome is already running
 

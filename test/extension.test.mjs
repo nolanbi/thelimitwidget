@@ -1,5 +1,4 @@
 // Runs the packed Claude app extension the way the app does: node, with messages over stdin and stdout.
-// With `--host <file>`, runs it through that file instead (used for the Electron test).
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,10 +7,9 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 const pack = fileURLToPath(new URL('../AI-limits.mcpb', import.meta.url)), dir = mkdtempSync(join(tmpdir(), 'ai limits ')), PORT = 4798, HOME = `http://localhost:${PORT}/`;
 execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-m', 'zipfile', '-e', pack, dir]);
-const [, host] = process.argv.slice(2), pause = ms => new Promise(r => setTimeout(r, ms));
+const pause = ms => new Promise(r => setTimeout(r, ms));
 function start() {
-  const c = host ? spawn(process.env.ELECTRON, [host, join(dir, 'index.js')], { env: { ...process.env, AI_LIMITS_PORT: PORT } })
-    : spawn(process.execPath, [join(dir, 'index.js')], { env: { ...process.env, AI_LIMITS_PORT: PORT, AI_LIMITS_OPEN: 'false', AI_LIMITS_NO_OPEN: '1' } });
+  const c = spawn(process.execPath, [join(dir, 'index.js')], { env: { ...process.env, AI_LIMITS_PORT: PORT, AI_LIMITS_OPEN: 'false', AI_LIMITS_NO_OPEN: '1', AI_LIMITS_CLAUDE: '/none' } });
   let out = '', id = 0; c.stdout.on('data', d => out += d); c.stderr.on('data', d => process.env.DEBUG && process.stderr.write(d));
   c.gone = new Promise(r => c.on('exit', r));
   c.ask = async (method, params) => { const me = ++id; c.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: me, method, params }) + '\n');
@@ -28,11 +26,9 @@ assert.ok(await page()); console.log('ok starts, answers and serves the widget')
 const r = await (await fetch(HOME + 'check', { method: 'POST', headers: { origin: HOME.slice(0, -1), 'x-ai-limits': '1' }, body: '{"ids":["chatgpt","grok"]}' })).json();
 assert.ok(r.chatgpt && r.grok); console.log('ok checks from inside the extension');
 assert.equal((await a.ask('tools/call', { name: 'open_ai_limits', arguments: {} })).result.isError, false); console.log('ok opens when asked');
-if (!host) {
-  assert.ok(a.clean());
-  const b = start(); assert.ok((await b.ask('initialize', {})).result);
-  a.stdin.end(); assert.equal(await a.gone, 0); console.log('ok stops with the app');
-  assert.ok(await page()); console.log('ok a second copy waits its turn, then takes over');
-  b.stdin.end(); await b.gone;
-} else { a.kill(); }
+assert.ok(a.clean());
+const b = start(); assert.ok((await b.ask('initialize', {})).result);
+a.stdin.end(); assert.equal(await a.gone, 0); console.log('ok stops with the app');
+assert.ok(await page()); console.log('ok a second copy waits its turn, then takes over');
+b.stdin.end(); await b.gone;
 process.exit(0);

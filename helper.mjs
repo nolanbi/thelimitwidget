@@ -1,6 +1,6 @@
 // AI limits helper. Runs on this computer only.
-// It asks OpenAI's and xAI's own programs for your limits, when you press Check all
-// and every 5 minutes while the widget is open. You can turn the timer off in Settings.
+// It asks OpenAI's, xAI's and Anthropic's own programs for your limits, when you press Check all
+// and every few minutes while the widget is open. You can turn the timer off in Settings.
 // It never opens a website, never reads a login file and sends nothing anywhere.
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -15,7 +15,8 @@ const ORIGIN = `http://localhost:${PORT}`;
 const win = process.platform === 'win32';
 const inClaude = process.env.AI_LIMITS_IN_CLAUDE === '1'; // Started by the Claude app, as an extension.
 const GAP = 30_000; // Repeat presses within 30 seconds reuse the last answer.
-const AUTO_GAP = 240_000; // The timer never asks more than once in 4 minutes, even with two widgets open.
+// The timer never asks more often than this, even with two widgets open.
+const AUTO_GAP = { chatgpt: 240_000, grok: 240_000, claude: 540_000 };
 const LIMIT = 20_000;
 
 const onPath = name => {
@@ -96,23 +97,50 @@ function readGrok() {
   });
 }
 
-// Claude Code hands its limits to claude-limits.mjs, which saves them in this file. Nothing is asked of Claude here.
+// Claude Code's own /usage command. It answers without asking a model, so it uses none of the plan.
+const run = (exe, args) => new Promise(done => {
+  let out = '', over = false;
+  const env = { ...process.env }; delete env.ANTHROPIC_API_KEY; // The plan's sign-in, not an API key.
+  const child = spawn(exe, args, { cwd: homedir(), env, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+  const end = r => { if (over) return; over = true; clearTimeout(timer); done(r); child.kill(); };
+  const timer = setTimeout(() => end({ why: 'Claude took too long to answer.' }), LIMIT);
+  child.on('error', () => end({ why: 'Couldn\u2019t start Claude\u2019s tool.' }));
+  child.stdout.on('data', d => { out += d; });
+  child.on('close', () => end({ out }));
+});
+let claudeOK = null, claudeStop = null;
 async function readClaude() {
-  try {
-    const j = JSON.parse(readFileSync(join(process.env.AI_LIMITS_DIR || join(homedir(), '.ai-limits'), 'claude.json'), 'utf8')), out = {};
-    if (!Number.isFinite(j.t) || j.t > Date.now() + 60_000) return { missing: true };
-    for (const k of ['five', 'week']) if (Array.isArray(j[k]) && Number.isFinite(j[k][0])) out[k] = [clamp(j[k][0]), Number.isFinite(j[k][1]) ? j[k][1] * 1000 : null];
-    return out.five || out.week ? { ...out, t: j.t } : { missing: true };
-  } catch { return { missing: true }; }
+  const exe = process.env.AI_LIMITS_CLAUDE || newest([join(homedir(), '.local', 'bin', win ? 'claude.exe' : 'claude')]) || onPath('claude');
+  if (!exe) return { missing: true };
+  if (claudeStop) return { why: claudeStop };
+  if (claudeOK !== exe) { // Older versions don't share the numbers in this form.
+    const v = await run(exe, ['--version']), n = /(\d+)\.(\d+)\.(\d+)/.exec(v.out || '');
+    if (!n) return { why: v.why || 'Couldn\u2019t start Claude\u2019s tool.' };
+    if (n[1] * 1e8 + n[2] * 1e4 + +n[3] < 200010273) return { why: 'Update Claude Code, then try again.' };
+    claudeOK = exe;
+  }
+  const r = await run(exe, ['-p', '/usage', '--output-format', 'stream-json', '--verbose', '--no-session-persistence', '--setting-sources', '', '--strict-mcp-config', '--tools', '']);
+  if (r.why) return r;
+  const lines = r.out.split('\n').flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } });
+  // This command must never cost anything. If that ever changes, stop asking.
+  if (lines.some(l => l.type === 'result' && (l.num_turns > 0 || l.total_cost_usd > 0))) { claudeStop = 'Claude Code changed how this works.'; return { why: claudeStop }; }
+  const rows = lines.find(l => l.usage_report)?.usage_report.rate_limits?.limits || [], out = {};
+  for (const [k, kind] of [['five', 'session'], ['week', 'weekly_all']]) {
+    const x = rows.find(l => l.kind === kind), t = Date.parse(x?.resets_at);
+    if (x && typeof x.percent === 'number') out[k] = [clamp(x.percent), Number.isNaN(t) ? null : t];
+  }
+  if (out.five || out.week) return out;
+  const a = await run(exe, ['auth', 'status']);
+  let j; try { j = JSON.parse(a.out); } catch {}
+  return j && j.loggedIn === false ? { out: true, why: 'Sign in to Claude Code on this computer,' } : { why: 'Claude didn\u2019t share its limits.' };
 }
 
 const READ = { claude: readClaude, chatgpt: readChatGPT, grok: readGrok };
 const last = {};
 const read = (id, auto) => {
-  if (id === 'claude') return readClaude();
   const c = last[id];
   // Pressing the button retries a failed read at once. The timer waits.
-  if (c && performance.now() - c.t < (auto ? AUTO_GAP : c.bad ? 0 : GAP)) return c.answer;
+  if (c && performance.now() - c.t < (auto ? AUTO_GAP[id] : c.bad ? 0 : GAP)) return c.answer;
   const mine = last[id] = { t: performance.now() };
   const answer = mine.answer = Promise.resolve().then(READ[id]).catch(() => ({ why: 'Couldn\u2019t start its tool.' }))
     .then(a => { mine.bad = !a.five && !a.week; return mine.bad ? a : { ...a, t: Date.now() }; });

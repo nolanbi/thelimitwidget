@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: chmod +x test/fake-*.mjs && node test/read.test.mjs && node test/claude.test.mjs && node test/helper.test.mjs && node test/extension.test.mjs
+      - run: chmod +x test/fake-*.mjs && node test/read.test.mjs && node test/helper.test.mjs && node test/extension.test.mjs
   windows:
     runs-on: windows-latest
     env:
@@ -15,7 +15,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: node test/read.test.mjs
-      - run: node test/claude.test.mjs
       - run: node test/extension.test.mjs
       - name: Start it, then start it again with the starter it made
         shell: pwsh
@@ -37,15 +36,16 @@ jobs:
       - name: Run the extension in Electron, and see the widget open in Chrome
         shell: pwsh
         env:
-          DEBUG: '1'
+          AI_LIMITS_PORT: '4798'
         run: |
           npm init -y | Out-Null
           npm install --no-save electron
           node node_modules/electron/install.js
-          $env:ELECTRON = "$PWD\node_modules\electron\dist\electron.exe"
-          node test/extension.test.mjs --host test/electron-host.cjs
-          if ($LASTEXITCODE) { throw 'failed' }
-          Start-Sleep 2
-          $w = Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'chrome.exe' -and $_.CommandLine -like '*--app=http://localhost:4798/*' }
-          if (-not $w) { throw 'the widget window did not open' }
+          python -m zipfile -e AI-limits.mcpb "unpacked here"
+          $e = Start-Process "$PWD\node_modules\electron\dist\electron.exe" -ArgumentList 'test/electron-host.cjs', "`"$PWD\unpacked here\index.js`"" -PassThru
+          $seen = $false
+          for ($i = 0; $i -lt 60 -and -not $e.HasExited; $i++) { Start-Sleep 1; if (Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'chrome.exe' -and $_.CommandLine -like '*--app=http://localhost:4798/*' }) { $seen = $true } }
+          Get-Content electron.log
+          if (-not (Select-String -Quiet PASS electron.log)) { throw 'the extension did not run' }
+          if (-not $seen) { throw 'the widget window did not open' }
           'The widget window opened'
