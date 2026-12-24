@@ -441,8 +441,11 @@ if(location.protocol==='http:')new EventSource('/open').onmessage=e=>{stale=!!pa
 if(outerWidth>700)resizeTo(352,500);
 show();fit();live(w,900);
 // Closing the floating window stops its timers, so the beat starts again in this one.
-let life=0;
-function beat(me,n=0){if(me!==life)return;if(stale&&!w.up&&!w.set&&!w.o.checking&&win()===window){location.reload();return}tick(el);auto();if(n%30===0&&!w.set&&!w.up&&!w.o.checking&&!$('.dog .on[data-pose]:not([data-pose=stand])'))show();win().setTimeout(()=>beat(me,n+1),1000)}
+let life=0,trying=false;
+// Reloading while the helper is down would leave Chrome's error page, so the helper has to answer first.
+const idle=()=>stale&&!w.up&&!w.set&&!w.o.checking&&win()===window;
+async function renew(){if(trying||!idle())return;trying=true;try{const r=await fetch('/',{cache:'no-store'});if(r.ok&&await r.text()&&idle())location.reload()}catch{}trying=false}
+function beat(me,n=0){if(me!==life)return;if(stale)renew();tick(el);auto();if(n%30===0&&!w.set&&!w.up&&!w.o.checking&&!$('.dog .on[data-pose]:not([data-pose=stand])'))show();win().setTimeout(()=>beat(me,n+1),1000)}
 beat(life);
 }
 </script></body></html>

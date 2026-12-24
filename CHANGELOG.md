@@ -1,5 +1,8 @@
 # Changelog
 
+## v3.6.2 (2026-12-24)
+- After an update, an open widget waits for its helper before switching over, so it can't get stuck on Chrome's error page
+
 ## v3.6.1 (2026-12-24)
 - Resets show right after an update, instead of at the next check
 - An older widget left open no longer hides them
