@@ -2,27 +2,40 @@
 
 A small desktop widget for Windows, styled like a pocket LCD game, that shows how much of your AI subscriptions you have left.
 
-![The widget showing five AIs](docs/widget.png)
+![The widget showing four AIs](docs/widget.png)
 
 ## Start it
 
 1. Install [Node.js](https://nodejs.org) if you don't have it.
 2. Download this project and open the folder.
 3. Double-click **Start AI limits**.
-4. Press **Check all**.
+4. The numbers fill in and then update every 5 minutes. **Check all** updates them right away.
 5. Press **Keep on top** to float it above your other apps.
 
 ## Where the numbers come from
 
 | AI | How it updates |
 |---|---|
-| ChatGPT | "Check all", through the Codex tool that comes with the ChatGPT desktop app |
-| Grok | "Check all" if xAI's `grok` tool is installed, otherwise paste |
-| Claude, Gemini, Muse | Press Update, then paste in your usage page |
+| ChatGPT | By itself every 5 minutes, through the Codex tool that comes with the ChatGPT desktop app |
+| Grok | By itself every 5 minutes if xAI's `grok` tool is installed, otherwise paste |
+| Claude | By itself after each reply in Claude Code in a terminal, once connected (below), otherwise paste |
+| Gemini | Press Update, then paste in your usage page. We found no official tool for this |
+
+It updates only while the widget is open. To turn that off, open **Settings** and switch off **Update by itself**.
+
+### Connect Claude
+
+This needs Claude Code in a terminal and a Pro, Max or Ultra plan. If you use only the Claude desktop app, paste instead.
+
+1. Double-click **Connect Claude Code**.
+2. Use Claude Code in a terminal as usual. Its limits show up after the next reply.
+
+This adds a [status line](https://code.claude.com/docs/en/statusline) to your Claude Code settings and keeps a copy of the old settings. It doesn't replace a status line you already have. If you move this folder, connect again. To undo it, run `node claude-limits.mjs --remove` in this folder.
 
 ## Privacy and account safety
 
-- It checks only when you press the button. A repeat press within 30 seconds reuses the last answer.
+- It checks when it opens, every 5 minutes while open, and when you press the button. After a failed check it waits longer, up to an hour.
+- Claude's numbers come from Claude Code itself. The widget never asks Anthropic for anything, and saves only the percentages and reset times, in `.ai-limits` in your user folder.
 - It never opens or reads a website for you, and never reads a login file, password or key.
 - The two tools it runs are made by OpenAI and xAI, and use the sign-in you already have.
 - Pasted text is read on your computer. Only the numbers are kept, in your browser.
@@ -32,12 +45,13 @@ Use it for yourself. OpenAI does not permit commercial or hosted use of the Chat
 
 ## Change it
 
-Edit the files in `src/`, then run `python build.py`. Run `node test/read.test.mjs` to test the page reader and `node test/helper.test.mjs` to test the helper.
+Edit the files in `src/`, then run `python build.py`. Test with `node test/read.test.mjs`, `node test/helper.test.mjs` and `node test/claude.test.mjs`.
 
 | Path | What it is |
 |---|---|
 | `index.html` | The widget |
-| `helper.mjs` | The local helper that "Check all" uses |
+| `helper.mjs` | The local helper that asks the tools |
+| `claude-limits.mjs` | Saves the limits Claude Code shares |
 | `states.html` | Every state on one page, with sample numbers |
 | `src/` | Source files |
 | `versions/` | Earlier versions and the first 10 style options |
@@ -47,4 +61,4 @@ Edit the files in `src/`, then run `python build.py`. Run `node test/read.test.m
 
 [MIT](LICENSE) for the code. The embedded fonts keep their own licenses.
 
-Not affiliated with Anthropic, OpenAI, Google, xAI or Meta.
+Not affiliated with Anthropic, OpenAI, Google or xAI.

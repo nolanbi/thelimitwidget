@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.2 (2026-12-24)
+- Updates by itself every 5 minutes while open. Turn it off in Settings
+- Claude can update by itself through Claude Code in a terminal ("Connect Claude Code")
+- Muse is hidden for now
+- Closing the floating window no longer stops the countdowns
+
 ## v3.1 (2026-12-24)
 - Reads Claude's new usage page, which shows "38%" without the word "used"
 - Muse no longer mistakes extra tokens for the weekly limit
