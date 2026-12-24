@@ -52,7 +52,7 @@ async function check(){
  const t0=Date.now(),res=await ask(ids);
  await pause(Math.max(0,900-(Date.now()-t0)));
  take(ids,res,false);w.o.checking=0;w.o.only=null;show();
- const L=leader(w.d,p.on);w.say.textContent=L?`${NAMES[L.id]} has the most left, ${L.n}%`:'No readings'}
+ const L=leader(w.d,p.on);w.say.textContent=L?`${NAMES[L.id]} is the least used, ${used(L.n)}%`:'No readings'}
 
 // Connecting: the helper does the work, and this card follows it.
 async function link(id,start){try{const r=await fetch('/connect',{method:'POST',headers:{'content-type':'application/json','x-ai-limits':'1'},body:JSON.stringify({id,start})});return r.ok?await r.json():null}catch{return null}}

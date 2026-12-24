@@ -8,7 +8,7 @@ const base=()=>({
 const mod=f=>{const d=base();f(d);return d};
 const STATES=[
  ['Normal',base()],
- ['Almost out',mod(d=>d.gemini.five=[8,at(47*M)])],
+ ['Nearly used up',mod(d=>d.gemini.five=[8,at(47*M)])],
  ['Fully used',mod(d=>d.claude.five=[0,at(H+12*M)])],
  ['Checking now',base(),{checking:1}],
  ['Signed out of one AI',mod(d=>d.gemini={out:1})],
@@ -31,7 +31,7 @@ function mount(parent,d,o,c,p){
   p.ws.forEach(draw);w.body.querySelector(`[data-ai=${i}]`).focus()};
  win.onkeydown=e=>{if(e.key==='Escape'&&w.set){w.set=false;draw(w);w.gear.focus()}};
  w.btn.onclick=()=>{if(w.set){w.set=false;draw(w);w.gear.focus();return}if(w.o.checking)return;w.o.checking=1;w.say.textContent='Checking '+group(p.on);draw(w);
-  setTimeout(()=>{w.o.checking=0;w.d=w.d||base();w.at=clock();draw(w);const L=leader(w.d,p.on);w.say.textContent=L?`${NAMES[L.id]} has the most left, ${L.n}%`:'No readings'},1800)}}
+  setTimeout(()=>{w.o.checking=0;w.d=w.d||base();w.at=clock();draw(w);const L=leader(w.d,p.on);w.say.textContent=L?`${NAMES[L.id]} is the least used, ${used(L.n)}%`:'No readings'},1800)}}
 
 const KEY='ai-limits-shown';let saved=null;try{saved=(localStorage.getItem(KEY)||'').split(',').filter(i=>IDS.includes(i))}catch{}
 const root=document.getElementById('states');

@@ -1,6 +1,6 @@
 # AI limits widget
 
-A small desktop widget for Windows, styled like a pocket LCD game, that shows how much of your AI subscriptions you have left.
+A small desktop widget for Windows, styled like a pocket LCD game, that shows how much of your AI subscriptions you have used.
 
 <img src="docs/widget-main.png" width="340" alt="The widget with real numbers: Claude has the most left at 34% for the week, ChatGPT is low at 12%, and Grok is used up">
 

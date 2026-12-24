@@ -11,7 +11,7 @@ def page(title, css, body, js):
     script = "\n\n".join(src[j] for j in js)
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>{title}</title>
-{'<meta name="claude:search" content="A small desktop widget styled as a black pocket LCD game. Sideways block meters show how much of four AI subscriptions is left, one color per AI, with a small dog beside the one with the most left. Shows every state, in main and compact sizes, with sample numbers.">' if 'states' in title else ''}
+{'<meta name="claude:search" content="A small desktop widget styled as a black pocket LCD game. Sideways block meters show how much of four AI subscriptions is used, one color per AI, with a small dog beside the least used one. Shows every state, in main and compact sizes, with sample numbers.">' if 'states' in title else ''}
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 {styles}
