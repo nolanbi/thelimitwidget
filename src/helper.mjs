@@ -171,15 +171,16 @@ export function showWidget() {
   console.error(`Open ${ORIGIN}/`);
 }
 
+let taken = false;
 server.on('error', e => {
   // Another copy has the widget's address. If that one stops, this one takes over.
-  if (inClaude) return void setTimeout(() => server.listen(PORT, 'localhost'), 15_000).unref();
+  if (inClaude) { taken = true; setTimeout(() => server.listen(PORT, 'localhost'), 15_000).unref(); return; }
   if (e.code !== 'EADDRINUSE') { console.error('AI limits could not start:', e.message); process.exitCode = 1; return; }
   showWidget(); // Already running, so only open the window.
   setTimeout(() => process.exit(0), 500);
 });
 if (inClaude) {
   // A widget left open finds its way back within a few seconds, so wait before opening another.
-  if (process.env.AI_LIMITS_OPEN !== 'false') server.once('listening', () => setTimeout(() => { if (!open) showWidget(); }, 4000));
+  if (process.env.AI_LIMITS_OPEN !== 'false') server.once('listening', () => setTimeout(() => { if (!open && !taken) showWidget(); }, 4000));
   server.listen(PORT, 'localhost');
 } else server.listen(PORT, 'localhost', () => { console.log('AI limits is running. Minimize this window, but keep it open. It stops by itself after you close the widget.'); showWidget(); rest(60_000); });

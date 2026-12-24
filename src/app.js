@@ -84,6 +84,8 @@ addEventListener('resize',fit);
 
 // Tells the helper the widget is open, so it can stop itself when it closes.
 if(location.protocol==='http:')new EventSource('/open');
+// Chrome ignores the size it is asked for when it is already running. This does nothing in an ordinary tab.
+if(outerWidth>700)resizeTo(352,500);
 show();fit();live(w,900);
 // Closing the floating window stops its timers, so the beat starts again in this one.
 let life=0;

@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.3 (2026-12-24)
+- Installs with a double-click as a Claude desktop app extension. No Node.js install and no typing
+- Opens when Claude starts, or when you ask Claude to open it
+- Opens at the right size when Chrome is already running
+
 ## v3.2.1 (2026-12-24)
 - Starts with Smart App Control on. Windows blocks downloaded `.cmd` files, so the download no longer has any
 - `node helper.mjs --starter` opens the widget and makes a double-click starter on your own PC
