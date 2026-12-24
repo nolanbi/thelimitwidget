@@ -18,14 +18,36 @@ function readReset(text,now=Date.now()){
  else return [null];
  return c?[+t]:[+t,true]}
 
+// Lines that start something other than the main limits. Their numbers must not be read as a limit.
+const OTHER={
+ claude:/^(claude code|claude design|chats|cowork|fable|opus|sonnet|haiku)\b|^(limit resets|usage credits|extra usage|additional features|this week.s usage by product)/i,
+ chatgpt:/^(gpt-|credits|automatic reload|usage limit resets|credit usage|plan usage history|code review)/i,
+ gemini:/^(ai credits|credits)/i,
+ grok:/^(weekly grok bot|extra usage|chat|imagine|build|voice|api|bot|image)\b/i,
+ muse:/^(additional|extra|top-?up)\b/i};
+const FIVE=/^(current (usage|session)|(5|five)[ -]?(hour|hr)|session)\b/i,WEEKLY=/^(weekly|week\b|all models|this week)/i;
+// "Weekly limit resets on October 31" on Muse belongs to the percent on the line above it.
+const RESET_LINE=/^weekly limit resets\b/i;
+
 function readUsage(id,text,now=Date.now()){
- const lines=text.replace(/[\u00a0\u202f]/g,' ').replace(/[,;]\s*(?=(?:5|five|week)[a-z -]*\b)/gi,'\n').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
- const kind=l=>l.length>140?null:/^(current (usage|session)|(5|five)[ -]?(hour|hr)|session)\b/i.test(l)?'five':/^(weekly|week\b|all models|this week)/i.test(l)?'week':null;
+ const lines=text.replace(/[\u00a0\u202f]/g,' ')
+  // Claude's pace note can run into the percent after it: "Now: day 4 of 732%" is "day 4 of 7", then "32%".
+  .replace(/Now: day \d of 7/gi,'\n').replace(/Now: [^\n%]*? of 5 ?(?:hours?|hr|h)/gi,'\n')
+  .replace(/[,;]\s*(?=(?:5|five|week)[a-z -]*\b)/gi,'\n').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+ const history=id==='chatgpt'&&/plan usage history/i.test(text);
+ const kind=l=>l.length>140?null:OTHER[id]&&OTHER[id].test(l)?'other':FIVE.test(l)?'five':WEEKLY.test(l)&&!(history&&/^weekly limits$/i.test(l))?'week':null;
  const out={};let k=null,buf=[];
- const close=()=>{if(k&&!out[k]){const b=buf.join('\n'),m=b.match(/(\d{1,3}(?:\.\d+)?)\s*%\s*(used|left|remaining|of total)/i)||(b.match(/(used|left|remaining):?\s*(\d{1,3}(?:\.\d+)?)\s*%/i)||[]).slice(0,3).reverse();
-  const n=parseFloat(m[1]!==undefined&&!isNaN(parseFloat(m[0]))?(isNaN(parseFloat(m[1]))?m[0]:m[1]):m[1]),w=String(m.find(x=>/^(used|left|remaining|of total)$/i.test(x))||'').toLowerCase();
-  if(w&&n>=0&&n<=100){const left=/left|remaining/.test(w)?n:100-n;out[k]=[Math.round(left),...readReset(b,now)]}}buf=[]};
- for(const l of lines){const x=kind(l);if(x){close();k=x}if(k)buf.push(l)}close();
+ const close=()=>{if(k&&k!=='other'&&!out[k]){const b=buf.join('\n');
+  const a=b.match(/(\d{1,3}(?:\.\d+)?)\s*%\s*(used|left|remaining|of total)/i),z=!a&&b.match(/(used|left|remaining):?\s*(\d{1,3}(?:\.\d+)?)\s*%/i);
+  // Claude now shows the percent alone on its line, and it means used.
+  const c=!a&&!z&&id==='claude'&&b.match(/^(\d{1,3}(?:\.\d+)?)\s*%$/m);
+  const n=parseFloat(a?a[1]:z?z[2]:c?c[1]:NaN),w=(a?a[2]:z?z[1]:'used').toLowerCase();
+  if(n>=0&&n<=100)out[k]=[Math.round(/left|remaining/.test(w)?n:100-n),...readReset(b,now)]}buf=[]};
+ if(id==='muse'&&!lines.some(l=>WEEKLY.test(l)&&!RESET_LINE.test(l))&&lines.some(l=>RESET_LINE.test(l))){
+  // Muse has one limit, and this layout names it only on the reset line.
+  const end=lines.findIndex(l=>OTHER.muse.test(l));lines.splice(end<0?lines.length:end);
+  const at=lines.findIndex(l=>/%\s*used/i.test(l));if(at>=0)lines.splice(at,0,'Weekly limit')}
+ for(const l of lines){const x=id==='muse'&&RESET_LINE.test(l)?null:kind(l);if(x){close();k=x}if(k)buf.push(l)}close();
  if(id==='grok'&&out.week){const used=[];for(const m of lines.join('\n').matchAll(/^(API|Build|Chat|Imagine|Voice|Bot|Image[^\n\d%]*)\s*:?\s*\n?\s*(\d{1,3}(?:\.\d+)?)\s*%/gim)){const n=Math.round(+m[2]),name=/^image/i.test(m[1])?'Images':m[1];if(n>0&&!used.some(u=>u[0]===name))used.push([name,n])}
   if(used.length)out.used=used.sort((a,b)=>b[1]-a[1]).slice(0,3)}
  return out.five||out.week?out:null}

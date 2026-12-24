@@ -7,4 +7,4 @@ readline.createInterface({ input: process.stdin }).on('line', l => { const m = J
   if (m.method === 'initialized') ready = true;
   if (m.method === 'account/rateLimits/read') { if (mode === 'hang') return; if (!ready) return s({ id: m.id, error: { message: 'Not initialized' } });
     if (mode === 'out') return s({ id: m.id, error: { message: 'authentication required' } });
-    const w = Math.floor(Date.now() / 1000); s({ id: m.id, result: { rateLimits: { limitId: 'codex', primary: { usedPercent: 67, windowDurationMins: 300, resetsAt: w + 3240 }, secondary: { usedPercent: 80, windowDurationMins: 10080, resetsAt: w + 223200 } } } }); } });
+    const w = Math.floor(Date.now() / 1000); s({ id: m.id, result: { rateLimits: { limitId: 'codex', primary: { usedPercent: 28, windowDurationMins: 300, resetsAt: w + 2460 }, secondary: { usedPercent: 45, windowDurationMins: 10080, resetsAt: w + 277200 } } } }); } });
