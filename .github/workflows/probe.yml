@@ -9,13 +9,8 @@ jobs:
       - shell: pwsh
         run: |
           $ErrorActionPreference='Continue'
-          foreach ($u in 'https://claude.ai/install.ps1','https://x.ai/cli/unified/install.ps1') {
-            "=== $u, constrained as with Smart App Control"
-            powershell.exe -NoProfile -NonInteractive -Command "`$ExecutionContext.SessionState.LanguageMode='ConstrainedLanguage'; irm $u | iex" 2>&1 | Select-Object -Last 14 | Out-String -Width 300
-            "exit $LASTEXITCODE"
-          }
-          "claude: " + (Test-Path "$HOME\.local\bin\claude.exe") + "  grok: " + (Test-Path "$HOME\.grok\bin\grok.exe")
-          '=== winget, if constrained mode fails'
-          winget search grok --accept-source-agreements | Select-Object -Last 8
-          winget install --id Anthropic.ClaudeCode -e --silent --accept-source-agreements --accept-package-agreements --disable-interactivity 2>&1 | Select-Object -Last 4
-          Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Links","$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Recurse -Filter claude* -ErrorAction SilentlyContinue | % FullName
+          powershell.exe -NoProfile -NonInteractive -Command "irm https://x.ai/cli/unified/install.ps1 | iex" 2>&1 | Select-Object -Last 1
+          $d="$HOME\.grok\docs\user-guide"
+          '=== SuperGrok in docs'; Select-String -Path "$d\*.md" -Pattern 'SuperGrok|cursor\.com|Cursor login|Cursor account' | Select-Object -First 25 | % { $_.Filename + ':' + $_.LineNumber + ' ' + $_.Line.Substring(0,[Math]::Min(900,$_.Line.Length)) }
+          '=== grok usage section'; Get-Content "$d\17-sessions.md" | Select-Object -Skip 322 -First 45
+          '=== real disk use'; $a=(Get-PSDrive C).Free; Remove-Item "$HOME\.grok" -Recurse -Force; "MB freed: " + [int](((Get-PSDrive C).Free-$a)/1MB)
