@@ -1,0 +1,18 @@
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const src = readFileSync(new URL('../src/read.js', import.meta.url), 'utf8');
+const readUsage = new Function(src + ';return readUsage')();
+const now = +new Date(2026, 11, 24, 1, 54), at = (m, d, h = 0, min = 0) => +new Date(2026, m - 1, d, h, min);
+const t = (name, id, text, want) => { const got = readUsage(id, text, now); assert.deepEqual(got, want, `${name}: ${JSON.stringify(got)}`); console.log('ok', name); };
+t('Grok page', 'grok', 'Usage\nWeekly usage limit\n74%\nused\nIncluded usage with your subscription. Resets Dec 27. Used before any credits.', { week: [26, at(12, 27), true] });
+t('ChatGPT page', 'chatgpt', '5-hour limit\nResets in 54m\n33% left\nWeekly limit\nResets in 2d 14h\n20% left', { five: [33, now + 54 * 6e4], week: [20, now + (2 * 24 + 14) * 36e5] });
+t('Gemini page', 'gemini', 'Current usage\n44% used\nResets at 1:59 AM\nWeekly limit\nResets Dec 30 at 9:59 AM\n3% used', { five: [56, at(12, 24, 1, 59)], week: [97, at(12, 30, 9, 59)] });
+t('Windows line ends', 'gemini', 'Current usage\r\n\r\n44%\u00a0used\r\nResets at 1:59\u202fAM\r\nWeekly limit\r\n3% used', { five: [56, at(12, 24, 1, 59)], week: [97, null] });
+t('Claude style', 'claude', 'Plan usage limits\nCurrent session\nResets in 3 hr 14 min\n38% used\nWeekly limits\nLearn more about usage limits\nAll models\nResets Sat 11:00 AM\n59% used\nFable only\nResets Sat 11:00 AM\n10% used', { five: [62, now + 194 * 6e4], week: [41, at(12, 26, 11)] });
+t('Muse style', 'muse', 'Weekly limit\n25% used\nResets Thu 9:00 AM', { week: [75, at(12, 24, 9)] });
+t('Split', 'grok', 'Weekly SuperGrok Limit\n\n66%of total Resets Monday, December 28 at 9:00\nChat\n38% of total\nImagine\n19%\nVoice 9%\nBuild 0%', { week: [34, at(12, 28, 9)], used: [['Chat', 38], ['Imagine', 19], ['Voice', 9]] });
+t('Year end', 'muse', 'Weekly limit\n5% used\nResets Jan 2', { week: [95, +new Date(2027, 0, 2), true] });
+t('In days', 'grok', 'Weekly usage limit 1% used\nResets in 7 days', { week: [99, now + 7 * 864e5, true] });
+t('Typed', 'claude', '5-hour 33% left resets in 54m, weekly 20% left resets in 2d 14h', { five: [33, now + 54 * 6e4], week: [20, now + 62 * 36e5] });
+t('Not a usage page', 'claude', 'Hello there, your weekly meeting is at 9:00 AM and 50% of people are coming', null);
+t('Empty', 'claude', '', null);

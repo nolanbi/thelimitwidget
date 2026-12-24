@@ -1,5 +1,12 @@
 # Changelog
 
+## v3 (2026-12-24)
+- Real numbers. "Check all" reads ChatGPT through OpenAI's Codex tool, and Grok through xAI's tool if it is installed
+- Claude, Gemini and Muse are updated by pasting in the usage page
+- Pasted numbers show their age and are marked "Old" after 5 hours or once a limit resets
+- "Keep on top" floats the widget above other apps
+- ChatGPT shows a 5-hour limit again
+
 ## v2.2 (2026-12-24)
 - Added a settings menu to show or hide each AI
 - The layout grows to fill the space when fewer AIs are shown

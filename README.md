@@ -1,35 +1,45 @@
 # AI limits widget
 
-A small desktop widget, styled like a pocket LCD game, that shows how much of your AI subscriptions you have left.
+A small desktop widget for Windows, styled like a pocket LCD game, that shows how much of your AI subscriptions you have left.
 
-![The widget in its main and compact sizes](docs/widget.png)
+![The widget showing five AIs](docs/widget.png)
 
-**Status:** design preview. The numbers are samples, and "Check all" is a demo until real readings are connected.
+## Start it
 
-## What it does
+1. Install [Node.js](https://nodejs.org) if you don't have it.
+2. Download this project and open the folder.
+3. Double-click **Start AI limits**.
+4. Press **Check all**.
+5. Press **Keep on top** to float it above your other apps.
 
-- Shows percent left and a reset countdown for Claude, ChatGPT, Gemini, Grok and Meta Muse
-- Names the AI with the most left, judged by the lower of its limits
-- Settings menu to choose which AIs are shown
-- Main view (320 x 400) and compact view (280 x 120), in black and light
-- Works with a keyboard and respects reduced motion
-- A little dog that wags, sits, naps, blinks, tilts its head and hops
+## Where the numbers come from
 
-## Try it
+| AI | How it updates |
+|---|---|
+| ChatGPT | "Check all", through the Codex tool that comes with the ChatGPT desktop app |
+| Grok | "Check all" if xAI's `grok` tool is installed, otherwise paste |
+| Claude, Gemini, Muse | Press Update, then paste in your usage page |
 
-Download `index.html` and open it in a browser. It is one file and needs nothing else.
+## Privacy and account safety
+
+- It checks only when you press the button. A repeat press within 30 seconds reuses the last answer.
+- It never opens or reads a website for you, and never reads a login file, password or key.
+- The two tools it runs are made by OpenAI and xAI, and use the sign-in you already have.
+- Pasted text is read on your computer. Only the numbers are kept, in your browser.
+- The helper accepts requests from the widget only, and stops after you close it.
+
+Use it for yourself. OpenAI does not permit commercial or hosted use of the ChatGPT sign-in this relies on. Each company's terms apply and can change.
 
 ## Change it
 
-1. Edit `src/widget.html`.
-2. Run `python build.py` to write a new `index.html`.
-
-## Files
+Edit the files in `src/`, then run `python build.py`. Run `node test/read.test.mjs` to test the page reader.
 
 | Path | What it is |
 |---|---|
-| `index.html` | The current version, with every state on one page |
-| `src/` | The source and embedded fonts |
+| `index.html` | The widget |
+| `helper.mjs` | The local helper that "Check all" uses |
+| `states.html` | Every state on one page, with sample numbers |
+| `src/` | Source files |
 | `versions/` | Earlier versions and the first 10 style options |
 | `fonts/licenses/` | Licenses for the embedded fonts |
 

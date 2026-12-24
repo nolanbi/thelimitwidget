@@ -1,0 +1,6 @@
+.app{margin:0;background:#000;color:#e9ebe2;overflow:hidden;font:600 15px/1.35 Leg,"Arial Narrow",sans-serif}
+.app #host{display:flex;justify-content:center}.app #host .w{flex:none}
+.app #float{position:fixed;left:0;right:0;bottom:0;height:44px;padding:4px 8px}.app #float[hidden],.app #floating[hidden]{display:none}
+.app #float button{width:100%;height:36px;border:1px solid #a9ada1;border-radius:0;background:#000;color:#e9ebe2;font:700 15px/1 Leg,sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+.app #float button:hover{background:#1d1f1c}.app #float button:focus-visible{outline:2px solid #e9ebe2;outline-offset:2px}
+.app #floating{margin:0;padding:24px;font-size:17px}
