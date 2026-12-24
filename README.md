@@ -25,7 +25,7 @@ If double-clicking does nothing, open Claude's settings, find **Extensions**, an
 | ChatGPT | By itself every 5 minutes, through the Codex tool that comes with the ChatGPT desktop app |
 | Claude | By itself every 10 minutes, once [Claude Code](https://code.claude.com/docs/en/setup) is installed and signed in |
 | Grok | By itself every 5 minutes, once [Grok Build](https://docs.grok.com/build/overview) is installed and signed in |
-| Gemini | Paste only. Google offers no way for a widget to read it |
+| Gemini | Paste only. We found no official way for a widget to read it |
 
 It updates only while the widget is open. To turn that off, open **Settings** and switch off **Update by itself**. You can hide any AI there too.
 
