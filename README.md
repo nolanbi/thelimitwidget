@@ -6,7 +6,7 @@ A small desktop widget for Windows, styled like a pocket LCD game, that shows ho
 
 ## [Download the widget (zip)](https://github.com/nolanbi/thelimitwidget/archive/refs/heads/main.zip)
 
-> **Not tested yet on Windows or with real accounts.** It passed its tests on Linux with stand-ins for the AI tools.
+> **Not tested yet with real accounts, or on a PC with Smart App Control on.** It starts on Windows and passes its tests, which use stand-ins for the AI tools.
 
 ## Start it
 
