@@ -32,7 +32,7 @@ Use it for yourself. OpenAI does not permit commercial or hosted use of the Chat
 
 ## Change it
 
-Edit the files in `src/`, then run `python build.py`. Run `node test/read.test.mjs` to test the page reader.
+Edit the files in `src/`, then run `python build.py`. Run `node test/read.test.mjs` to test the page reader and `node test/helper.test.mjs` to test the helper.
 
 | Path | What it is |
 |---|---|
@@ -42,5 +42,9 @@ Edit the files in `src/`, then run `python build.py`. Run `node test/read.test.m
 | `src/` | Source files |
 | `versions/` | Earlier versions and the first 10 style options |
 | `fonts/licenses/` | Licenses for the embedded fonts |
+
+## License
+
+[MIT](LICENSE) for the code. The embedded fonts keep their own licenses.
 
 Not affiliated with Anthropic, OpenAI, Google, xAI or Meta.

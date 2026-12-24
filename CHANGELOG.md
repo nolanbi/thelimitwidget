@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.1 (2026-12-24)
+- Reads Claude's new usage page, which shows "38%" without the word "used"
+- Muse no longer mistakes extra tokens for the weekly limit
+- Limits for a single model, credits and usage history are no longer mistaken for the main limits
+- Added tests for the helper, and an MIT license
+
 ## v3 (2026-12-24)
 - Real numbers. "Check all" reads ChatGPT through OpenAI's Codex tool, and Grok through xAI's tool if it is installed
 - Claude, Gemini and Muse are updated by pasting in the usage page
