@@ -1,5 +1,6 @@
-const NAMES={claude:'Claude',chatgpt:'ChatGPT',gemini:'Gemini',grok:'Grok',muse:'Muse'},IDS=Object.keys(NAMES),LOW=15;
+const NAMES={claude:'Claude',chatgpt:'ChatGPT',gemini:'Gemini',grok:'Grok',muse:'Muse'},IDS=Object.keys(NAMES).filter(i=>i!=='muse'),LOW=15;
 // Limits to expect before an AI has been read. A reading shows whatever limits it holds.
+// Muse is hidden for now. Remove the filter above to show it again.
 const LIMITS={claude:['five','week'],chatgpt:['five','week'],gemini:['five','week'],grok:['week'],muse:['week']};
 const kinds=(id,a)=>a&&(a.five||a.week)?['five','week'].filter(k=>a[k]):LIMITS[id];
 const size=(id,a)=>id==='muse'?27:a&&a.need?41:kinds(id,a).length>1||a&&a.used||a&&(a.out||a.fail)?58:41;
@@ -89,8 +90,8 @@ function cell(id,a,o,wide){const W=wide?143:42,K=wide?20:10;const nm=`<span clas
  if(a.out||a.fail||a.need||a.old)return `<div class="q" ${c}>${nm}<span class="s">${a.out?'Signed out':a.need?'Not added':a.old?'Old numbers':'No reading'}</span></div>`;
  const t=tight(a);return `<div class="q" ${c}>${nm}${t.n===0?'<span class="tag" style="padding-inline:2px;letter-spacing:0">Used up</span>':low(t.n)?'<span class="tag">Low</span>':meter(t.n,W,9,K)}${pct(t.n,t.n<=LOW)}</div>`}
 
-function settings(on,c){const one=on.length===1;
- return `<div class="set"><h3>Show these AIs</h3><p class="hint" role="status">${one?'Keep at least one on':c?'':'Turn off any you don\u2019t use'}</p><div class="sw">${IDS.map(i=>{const y=on.includes(i);return `<button type="button" role="switch" data-ai="${i}" aria-checked="${y}"${y&&one?' aria-disabled="true"':''} style="--c:var(--${i})"><span>${NAMES[i]}</span><span class="st" aria-hidden="true">${y?'On':'Off'}</span></button>`}).join('')}</div></div>`}
+function settings(on,c,auto){const one=on.length===1;
+ return `<div class="set"><h3>Show these AIs</h3><p class="hint" role="status">${one?'Keep at least one on':c?'':'Turn off any you don\u2019t use'}</p><div class="sw">${IDS.map(i=>{const y=on.includes(i);return `<button type="button" role="switch" data-ai="${i}" aria-checked="${y}"${y&&one?' aria-disabled="true"':''} style="--c:var(--${i})"><span>${NAMES[i]}</span><span class="st" aria-hidden="true">${y?'On':'Off'}</span></button>`}).join('')}<button type="button" role="switch" data-auto aria-checked="${!!auto}" style="--c:var(--ink)"><span>${c?'Auto':'Update by itself'}</span><span class="st" aria-hidden="true">${auto?'On':'Off'}</span></button></div></div>`}
 
 // The panel for pasting in a usage page.
 const PAGES={claude:['https://claude.ai/settings/usage','Settings > Usage'],chatgpt:['https://chatgpt.com/','Settings > Usage'],gemini:['https://gemini.google.com/usage','Usage limits'],grok:['https://grok.com/','Settings > Usage'],muse:['https://muse.ai/','Settings > General > Usage']};
@@ -102,7 +103,7 @@ function draw(w){const {d,o,c,at}=w,on=w.p.on,oi=i=>o.only&&!o.only.includes(i)?
  w.gear.hidden=!!(w.set||w.up);w.gear.setAttribute('aria-disabled',!!o.checking);
  w.btn.textContent=w.up?'Cancel':w.set?'Done':o.checking?'Checking':'Check all';w.btn.setAttribute('aria-disabled',!!o.checking&&!w.set&&!w.up);
  if(w.up){w.body.innerHTML=updating(w.up,c);return}
- if(w.set){w.body.innerHTML=settings(on,c);return}
+ if(w.set){w.body.innerHTML=settings(on,c,w.p.auto);return}
  if(c){const rest=(L&&on.length>1?on.filter(i=>i!==L.id):on).slice(0,4);
   w.body.innerHTML=hero(d,o,c,on)+(L&&on.length===1
    ?`<div class="grid one" style="--c:var(--${L.id})">${['five','week'].filter(k=>d[L.id][k]).map(k=>`<div class="q"><span class="k">${k==='five'?'5-hour':'Week'}</span>${meter(d[L.id][k][0],143,9)}${pct(d[L.id][k][0],d[L.id][k][0]<=LOW)}</div>`).join('')}</div>`

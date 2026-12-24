@@ -4,8 +4,7 @@ const base=()=>({
  claude:{five:[62,at(2*H+14*M)],week:[41,at(3*D+6*H)]},
  chatgpt:{five:[88,at(4*H+2*M)],week:[73,at(5*D+11*H)]},
  gemini:{five:[46,at(47*M)],week:[55,at(2*D+19*H)]},
- grok:{week:[34,at(D+8*H)],used:[['Chat',38],['Imagine',19],['Voice',9]]},
- muse:{week:[52,at(4*D+3*H)]}});
+ grok:{week:[34,at(D+8*H)],used:[['Chat',38],['Imagine',19],['Voice',9]]}});
 const mod=f=>{const d=base();f(d);return d};
 const STATES=[
  ['Normal',base()],
@@ -27,7 +26,7 @@ function mount(parent,d,o,c,p){
  const w={d,o:{...o},c,at:d?'1:24 AM':'',body:win.querySelector('.body'),when:win.querySelector('.foot p'),btn:win.querySelector('.go'),gear:win.querySelector('.gear'),p,set:o.set,say:win.querySelector('[role=status]')};
  p.ws.push(w);draw(w);live(w,700+Math.random()*2500);
  w.gear.onclick=()=>{if(w.o.checking)return;w.set=true;draw(w);w.body.querySelector('.sw button').focus()};
- w.body.onclick=e=>{const b=e.target.closest('[data-ai]');if(!b)return;const i=b.dataset.ai,y=p.on.includes(i);if(y&&p.on.length===1)return;
+ w.body.onclick=e=>{if(e.target.closest('[data-auto]')){p.auto=!p.auto;p.ws.forEach(draw);w.body.querySelector('[data-auto]').focus();return}const b=e.target.closest('[data-ai]');if(!b)return;const i=b.dataset.ai,y=p.on.includes(i);if(y&&p.on.length===1)return;
   p.on=IDS.filter(x=>x===i?!y:p.on.includes(x));if(p.save)try{localStorage.setItem(KEY,p.on.join())}catch{}
   p.ws.forEach(draw);w.body.querySelector(`[data-ai=${i}]`).focus()};
  win.onkeydown=e=>{if(e.key==='Escape'&&w.set){w.set=false;draw(w);w.gear.focus()}};
@@ -36,5 +35,5 @@ function mount(parent,d,o,c,p){
 
 const KEY='ai-limits-shown';let saved=null;try{saved=(localStorage.getItem(KEY)||'').split(',').filter(i=>IDS.includes(i))}catch{}
 const root=document.getElementById('states');
-for(const [name,d,o={}] of STATES){const s=document.createElement('section');s.innerHTML='<h2></h2><div class="pair"></div>';s.firstChild.textContent=name;root.append(s);const save=name==='Normal',p={on:o.on||(save&&saved&&saved.length?saved:IDS),save,ws:[]};mount(s.lastChild,d,o,false,p);mount(s.lastChild,d,o,true,p)}
+for(const [name,d,o={}] of STATES){const s=document.createElement('section');s.innerHTML='<h2></h2><div class="pair"></div>';s.firstChild.textContent=name;root.append(s);const save=name==='Normal',p={auto:true,on:o.on||(save&&saved&&saved.length?saved:IDS),save,ws:[]};mount(s.lastChild,d,o,false,p);mount(s.lastChild,d,o,true,p)}
 setInterval(()=>tick(document),1000);

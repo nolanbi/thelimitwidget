@@ -1,7 +1,9 @@
-const KEY='ai-limits-v3',LIVE=['chatgpt','grok'],host=document.getElementById('host'),bar=document.getElementById('float'),floatBtn=bar.querySelector('button');
-let store={on:IDS,read:{},at:null,live:[]};
+const KEY='ai-limits-v3',TOOLS=['chatgpt','grok'],LIVE=[...TOOLS,'claude'],host=document.getElementById('host'),bar=document.getElementById('float'),floatBtn=bar.querySelector('button');
+let store={auto:true,on:IDS,read:{},at:null,live:[]};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.read)store={...store,...s,on:(s.on||[]).filter(i=>IDS.includes(i))};if(!store.on.length)store.on=IDS}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch{}};
+// Two open widgets share one saved copy, so neither undoes the other's changes.
+addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;try{const s=JSON.parse(e.newValue);store={...store,...s,on:s.on.filter(i=>IDS.includes(i))};if(!store.on.length)store.on=IDS;p.on=store.on;p.auto=store.auto;if(!w.set&&!w.up&&!w.o.checking)show()}catch{}});
 const clock=t=>{const n=new Date(t);return (n.getHours()%12||12)+':'+p2(n.getMinutes())+' '+(n.getHours()<12?'AM':'PM')};
 const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<1?'just now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h ago':Math.floor(m/1440)+'d ago'};
 const problems={};
@@ -10,30 +12,47 @@ let noHelp=false;
 const isOld=a=>Date.now()-a.t>5*36e5||['five','week'].some(k=>a[k]&&a[k][1]&&Date.now()>=a[k][1]+(a[k][2]?864e5:0));
 const view=()=>{const d={};for(const id of IDS){const a=store.read[id],live=store.live.includes(id);
   if(problems[id]){d[id]={...problems[id],...(a?{last:Math.min(...['five','week'].filter(k=>a[k]).map(k=>a[k][0])),at:clock(a.t)}:{})}}
-  else if(a)d[id]={five:a.five,week:a.week,used:a.used,paste:!live||a.src==='paste',age:ago(a.t),old:isOld(a)};
-  else if(!(LIVE.includes(id)&&!store.at))d[id]={need:1}}
+  else if(a)d[id]={five:a.five,week:a.week,used:a.used,paste:!live||a.src==='paste'||id==='claude',age:ago(a.t),old:isOld(a)};
+  else if(!(TOOLS.includes(id)&&!store.at))d[id]={need:1}}
  return d};
 
 host.innerHTML='<div class="w main" role="group" aria-label="AI limits"><div class="body"></div><div class="foot"><p></p><div><button type="button" class="gear" aria-label="Settings">Settings</button><button type="button" class="go"></button></div></div><span class="sr" role="status"></span></div>';
-const el=host.firstChild,p={on:store.on},$=q=>el.querySelector(q);
+const el=host.firstChild,p={on:store.on,auto:store.auto},$=q=>el.querySelector(q);
 const w={d:null,o:{app:1},c:false,p,body:$('.body'),when:$('.foot p'),btn:$('.go'),gear:$('.gear'),say:$('[role=status]')};
 const show=()=>{if(w.up&&$('#paste')&&$('#paste').value)return;
  w.d=view();const on=p.on,n=on.filter(i=>w.d[i]&&(w.d[i].old||w.d[i].need)).length;
- w.at=store.at?clock(store.at):'';w.o.fresh=!Object.keys(store.read).length&&!store.at;w.o.empty='Press Add to put in your numbers';w.o.note=w.o.checking?'':noHelp?'Helper is off':n?`${n} to update`:'';draw(w)};
+ w.at=store.at?clock(store.at):'';w.o.fresh=!Object.keys(store.read).length&&!store.at;w.o.empty='Press Add to put in your numbers';w.o.note=w.o.checking?'':noHelp?'Helper is off':n?`${n} to update`:p.auto&&TOOLS.some(i=>p.on.includes(i)&&store.live.includes(i))?'Every 5 min':'';draw(w)};
 const win=()=>el.ownerDocument.defaultView||window;
 
-async function check(){
- const ids=p.on.filter(i=>LIVE.includes(i));if(!ids.length){store.at=Date.now();save();show();w.say.textContent='Press Update on each AI';return}
- w.o.checking=1;w.o.only=ids;w.say.textContent='Checking '+ids.map(i=>NAMES[i]).join(' and ');show();
- const t0=Date.now();let res=null;
- try{const r=await fetch('/check',{method:'POST',headers:{'content-type':'application/json','x-ai-limits':'1'},body:JSON.stringify({ids})});if(r.ok)res=await r.json()}catch{}
- await new Promise(r=>win().setTimeout(r,Math.max(0,900-(Date.now()-t0))));
- noHelp=!res;
- for(const id of LIVE){delete problems[id];if(!p.on.includes(id))continue;const a=res&&res[id];
-  if(a&&(a.five||a.week)){store.read[id]={five:a.five,week:a.week,src:'live',t:Date.now(),used:null};if(!store.live.includes(id))store.live.push(id)}
+const pause=ms=>new Promise(r=>{setTimeout(r,ms);if(win()!==window)win().setTimeout(r,ms)});
+async function ask(ids,auto){try{const r=await fetch('/check',{method:'POST',headers:{'content-type':'application/json','x-ai-limits':'1'},body:JSON.stringify({ids,auto})});return r.ok?await r.json():null}catch{return null}}
+// Updating by itself: each AI every 5 minutes, only while the widget is open. Failures wait longer each time, up to an hour.
+// Claude's numbers come from a file on this computer, so looking again costs nothing.
+const MIN=6e4,EVERY=id=>id==='claude'?MIN/2:5*MIN,due={},fails={};
+for(const id of LIVE){const a=store.read[id];due[id]=a&&a.src==='live'&&id!=='claude'?a.t+EVERY(id):0}
+function take(ids,res,auto){
+ for(const id of ids){const a=res&&res[id],had=store.read[id],good=a&&(a.five||a.week),bad=!res||a&&!good&&!a.missing;
+  fails[id]=bad?(fails[id]||0)+1:0;due[id]=Date.now()+Math.min(60*MIN,EVERY(id)*2**fails[id]);
+  // One missed automatic check doesn't hide a recent number.
+  if(auto&&bad&&!(a&&a.out)&&had&&!isOld(had)&&Date.now()-had.t<15*MIN)continue;
+  if(id!=='claude')delete problems[id];
+  if(good){delete problems[id];const t=a.t||Date.now();if(!had||t>=had.t||had.t>Date.now())store.read[id]={five:a.five,week:a.week,src:'live',t,used:null};if(!store.live.includes(id))store.live.push(id)}
   else if(a&&a.missing||!res)store.live=store.live.filter(i=>i!==id);
   else if(a)problems[id]={[a.out?'out':'fail']:1,why:a.why}}
- store.at=Date.now();save();w.o.checking=0;w.o.only=null;show();
+ if(!auto||res&&ids.some(i=>TOOLS.includes(i)&&res[i]&&(res[i].five||res[i].week)))store.at=Date.now();
+ noHelp=!res;save()}
+let quiet=false;
+async function auto(){if(!p.auto||quiet||w.o.checking||location.protocol!=='http:')return;
+ const now=Date.now(),ids=LIVE.filter(i=>p.on.includes(i)&&(now>=due[i]||due[i]-now>61*MIN));if(!ids.length)return;
+ quiet=true;const res=await ask(ids,true);quiet=false;take(ids,res,true);if(!w.set&&!w.up&&!w.o.checking)show()}
+
+async function check(){
+ const all=p.on.filter(i=>LIVE.includes(i)),ids=all.filter(i=>TOOLS.includes(i));
+ if(!ids.length){if(all.length)take(all,await ask(all),false);store.at=Date.now();save();show();w.say.textContent='Press Update on each AI';return}
+ w.o.checking=1;w.o.only=ids;w.say.textContent='Checking '+ids.map(i=>NAMES[i]).join(' and ');show();
+ const t0=Date.now(),res=await ask(all);
+ await pause(Math.max(0,900-(Date.now()-t0)));
+ take(all,res,false);w.o.checking=0;w.o.only=null;show();
  const L=leader(w.d,p.on);w.say.textContent=L?`${NAMES[L.id]} has the most left, ${L.n}%`:'No readings'}
 
 const back=()=>{const f=w.up?`[data-update=${w.up}]`:'.gear';w.set=false;w.up=null;show();($(f)||w.gear).focus()};
@@ -42,6 +61,7 @@ w.btn.onclick=()=>{if(w.set||w.up)return w.up&&$('#paste')&&($('#paste').value='
 el.onkeydown=e=>{if(e.key==='Escape'&&(w.set||w.up)){if($('#paste'))$('#paste').value='';back()}};
 w.body.onclick=e=>{
  const u=e.target.closest('[data-update]');if(u){w.up=u.dataset.update;show();$('#paste').focus();return}
+ if(e.target.closest('[data-auto]')){store.auto=p.auto=!p.auto;save();show();$('[data-auto]').focus();return}
  const b=e.target.closest('[data-ai]');if(!b)return;const i=b.dataset.ai,y=p.on.includes(i);if(y&&p.on.length===1)return;
  store.on=p.on=IDS.filter(x=>x===i?!y:p.on.includes(x));save();show();$(`[data-ai=${i}]`).focus()};
 w.body.oninput=e=>{if(e.target.id!=='paste'||!w.up)return;const box=e.target,a=readUsage(w.up,box.value);
@@ -59,10 +79,13 @@ const note=document.getElementById('floating');
 floatBtn.onclick=async()=>{const f=await documentPictureInPicture.requestWindow({width:320,height:400});
  for(const s of document.querySelectorAll('style'))f.document.head.append(s.cloneNode(true));
  f.document.title='AI limits';f.document.documentElement.lang='en';f.document.body.className='app';f.document.body.append(host);bar.hidden=true;note.hidden=false;fit();
- f.addEventListener('resize',fit);f.addEventListener('pagehide',()=>{document.body.prepend(host);bar.hidden=false;note.hidden=true;fit()})};
+ f.addEventListener('resize',fit);f.addEventListener('pagehide',()=>{document.body.prepend(host);bar.hidden=false;note.hidden=true;fit();beat(++life)})};
 addEventListener('resize',fit);
 
 // Tells the helper the widget is open, so it can stop itself when it closes.
 if(location.protocol==='http:')new EventSource('/open');
 show();fit();live(w,900);
-(function beat(n=0){tick(el);if(n%30===0&&!w.set&&!w.up&&!w.o.checking&&!$('.dog .on[data-pose]:not([data-pose=stand])'))show();win().setTimeout(()=>beat(n+1),1000)})();
+// Closing the floating window stops its timers, so the beat starts again in this one.
+let life=0;
+function beat(me,n=0){if(me!==life)return;tick(el);auto();if(n%30===0&&!w.set&&!w.up&&!w.o.checking&&!$('.dog .on[data-pose]:not([data-pose=stand])'))show();win().setTimeout(()=>beat(me,n+1),1000)}
+beat(life);

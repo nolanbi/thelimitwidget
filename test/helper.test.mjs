@@ -3,22 +3,27 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import http from 'node:http';
 import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 if (process.platform === 'win32') { console.log('skipped: the stand-ins need macOS or Linux'); process.exit(0); }
 const at = p => fileURLToPath(new URL(p, import.meta.url)), PORT = 4799, HOME = `http://localhost:${PORT}`;
 const ask = (path, { method = 'GET', headers = {}, body } = {}) => new Promise((ok, no) => {
   const r = http.request({ host: 'localhost', port: PORT, path, method, headers }, res => { let b = ''; res.on('data', d => b += d); res.on('end', () => ok({ code: res.statusCode, body: b, headers: res.headers })); });
   r.on('error', no); r.end(body);
 });
-const check = (ids, headers = { origin: HOME, 'x-ai-limits': '1' }) => ask('/check', { method: 'POST', headers, body: JSON.stringify({ ids }) });
+const check = (ids, headers = { origin: HOME, 'x-ai-limits': '1' }, auto) => ask('/check', { method: 'POST', headers, body: JSON.stringify({ ids, auto }) });
 async function withHelper(env, run) {
-  const h = spawn(process.execPath, [at('../helper.mjs')], { env: { ...process.env, AI_LIMITS_PORT: PORT, AI_LIMITS_NO_OPEN: '1', AI_LIMITS_CODEX: at('fake-codex.mjs'), AI_LIMITS_GROK: at('fake-grok.mjs'), ...env } });
+  const h = spawn(process.execPath, [at('../helper.mjs')], { env: { ...process.env, AI_LIMITS_PORT: PORT, AI_LIMITS_NO_OPEN: '1', AI_LIMITS_CODEX: at('fake-codex.mjs'), AI_LIMITS_GROK: at('fake-grok.mjs'), AI_LIMITS_DIR: DIR, FAKE_LOG: LOG, ...env } });
   await new Promise(r => h.stdout.once('data', r));
   try { await run(); } finally { h.kill(); await new Promise(r => h.once('exit', r)); }
 }
+const DIR = mkdtempSync(join(tmpdir(), 'ai-limits-')), LOG = join(DIR, 'calls'), claude = x => writeFileSync(join(DIR, 'claude.json'), JSON.stringify(x));
+const calls = () => existsSync(LOG) ? readFileSync(LOG, 'utf8').length : 0;
 const t = async (name, env, run) => { await withHelper(env, run); console.log('ok', name); };
 
 await t('reads both tools at once', {}, async () => {
-  const a = JSON.parse((await check(['chatgpt', 'grok', 'claude'])).body);
+  const a = JSON.parse((await check(['chatgpt', 'grok', 'gemini'])).body);
   assert.deepEqual(Object.keys(a), ['chatgpt', 'grok']);
   assert.deepEqual([a.chatgpt.five[0], a.chatgpt.week[0], a.grok.week[0]], [72, 55, 88]);
 });
@@ -38,4 +43,25 @@ await t('only the widget may ask', {}, async () => {
   assert.equal((await ask('/', { headers: { host: 'example.com' } })).code, 403);
   assert.equal((await ask('/', { headers: { host: `localhost:${PORT}` } })).code, 200);
   assert.equal((await ask('/helper.mjs')).code, 404);
+});
+await t('the timer and a second widget share one answer', {}, async () => {
+  const n = calls(), h = { origin: HOME, 'x-ai-limits': '1' };
+  await Promise.all([check(['chatgpt'], h, true), check(['chatgpt'], h, true)]); await check(['chatgpt'], h, true);
+  assert.equal(calls() - n, 1);
+});
+await t('the timer does not hammer a tool that says signed out', { FAKE: 'out' }, async () => {
+  const n = calls(), h = { origin: HOME, 'x-ai-limits': '1' };
+  for (let i = 0; i < 3; i++) await check(['chatgpt'], h, true);
+  assert.equal(calls() - n, 1); await check(['chatgpt'], h); assert.equal(calls() - n, 2);
+});
+await t('a tool that cannot start does not stop the helper', { AI_LIMITS_CODEX: '/' }, async () => {
+  assert.ok(JSON.parse((await check(['chatgpt'])).body).chatgpt.why); assert.ok(JSON.parse((await check(['grok'])).body).grok.week);
+});
+await t('Claude comes from the saved file, with its own time', {}, async () => {
+  const one = async () => JSON.parse((await check(['claude'])).body).claude, soon = Math.floor(Date.now() / 1000) + 3600, at = Date.now() - 6e4;
+  assert.deepEqual(await one(), { missing: true });
+  claude({ t: at, five: [23.5, soon], week: [41.2, soon] });
+  assert.deepEqual(await one(), { five: [77, soon * 1000], week: [59, soon * 1000], t: at });
+  claude({ t: at, five: ['x'] }); assert.deepEqual(await one(), { missing: true });
+  writeFileSync(join(DIR, 'claude.json'), '{'); assert.deepEqual(await one(), { missing: true });
 });

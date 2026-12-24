@@ -1,5 +1,6 @@
 // AI limits helper. Runs on this computer only.
-// It asks OpenAI's and xAI's own programs for your limits, when you press Check all.
+// It asks OpenAI's and xAI's own programs for your limits, when you press Check all
+// and every 5 minutes while the widget is open. You can turn the timer off in Settings.
 // It never opens a website, never reads a login file and sends nothing anywhere.
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -13,6 +14,7 @@ const PORT = Number(process.env.AI_LIMITS_PORT) || 4737;
 const ORIGIN = `http://localhost:${PORT}`;
 const win = process.platform === 'win32';
 const GAP = 30_000; // Repeat presses within 30 seconds reuse the last answer.
+const AUTO_GAP = 240_000; // The timer never asks more than once in 4 minutes, even with two widgets open.
 const LIMIT = 20_000;
 
 const onPath = name => {
@@ -66,7 +68,7 @@ function readChatGPT() {
         }
       }
     });
-    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'ai_limits_widget', title: 'AI limits widget', version: '3.1.0' } } });
+    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'ai_limits_widget', title: 'AI limits widget', version: '3.2.0' } } });
   });
 }
 
@@ -92,14 +94,26 @@ function readGrok() {
   });
 }
 
-const READ = { chatgpt: readChatGPT, grok: readGrok };
+// Claude Code hands its limits to claude-limits.mjs, which saves them in this file. Nothing is asked of Claude here.
+async function readClaude() {
+  try {
+    const j = JSON.parse(readFileSync(join(process.env.AI_LIMITS_DIR || join(homedir(), '.ai-limits'), 'claude.json'), 'utf8')), out = {};
+    if (!Number.isFinite(j.t) || j.t > Date.now() + 60_000) return { missing: true };
+    for (const k of ['five', 'week']) if (Array.isArray(j[k]) && Number.isFinite(j[k][0])) out[k] = [clamp(j[k][0]), Number.isFinite(j[k][1]) ? j[k][1] * 1000 : null];
+    return out.five || out.week ? { ...out, t: j.t } : { missing: true };
+  } catch { return { missing: true }; }
+}
+
+const READ = { claude: readClaude, chatgpt: readChatGPT, grok: readGrok };
 const last = {};
-const read = id => {
+const read = (id, auto) => {
+  if (id === 'claude') return readClaude();
   const c = last[id];
-  if (c && Date.now() - c.t < GAP) return c.answer;
-  const answer = READ[id]();
-  last[id] = { t: Date.now(), answer };
-  answer.then(a => { if (!a.five && !a.week) delete last[id]; }); // A failed read can be retried at once.
+  // Pressing the button retries a failed read at once. The timer waits.
+  if (c && performance.now() - c.t < (auto ? AUTO_GAP : c.bad ? 0 : GAP)) return c.answer;
+  const mine = last[id] = { t: performance.now() };
+  const answer = mine.answer = Promise.resolve().then(READ[id]).catch(() => ({ why: 'Couldn\u2019t start its tool.' }))
+    .then(a => { mine.bad = !a.five && !a.week; return mine.bad ? a : { ...a, t: Date.now() }; });
   return answer;
 };
 
@@ -128,9 +142,9 @@ const server = http.createServer(async (req, res) => {
     if (req.headers.origin !== ORIGIN || req.headers['x-ai-limits'] !== '1') return say(403, 'text/plain', 'No');
     let body = '';
     for await (const c of req) { body += c; if (body.length > 1000) return say(413, 'text/plain', 'No'); }
-    let ids = []; try { ids = JSON.parse(body).ids; } catch {}
+    let ids = [], auto = false; try { ({ ids, auto } = JSON.parse(body)); } catch {}
     ids = Array.isArray(ids) ? Object.keys(READ).filter(i => ids.includes(i)) : [];
-    const got = await Promise.all(ids.map(read));
+    const got = await Promise.all(ids.map(id => read(id, auto === true)));
     return say(200, 'application/json', JSON.stringify(Object.fromEntries(ids.map((id, i) => [id, got[i]]))));
   }
   say(404, 'text/plain', 'Not found');
