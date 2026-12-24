@@ -114,5 +114,13 @@ time{white-space:nowrap}
 .upd textarea{position:absolute;left:10px;right:10px;width:300px;top:186px;height:104px;resize:none;border:1px solid var(--c);border-radius:0;background:var(--bg);color:var(--ink);font:600 14px/1.3 Leg,sans-serif;padding:8px}
 .upd textarea::placeholder{color:var(--mid);opacity:1}.upd textarea:focus{outline:2px solid var(--c);outline-offset:0}
 .upd .err{position:absolute;left:10px;right:10px;top:298px;font-size:14px;line-height:1.3;color:var(--ink)}
+.no ol{top:82px}.no li{height:39px;font-size:14px}.no li small{margin-top:2px;font-size:12px}.no .open{padding:6px 10px}.upd.no textarea{top:206px;height:86px}
+.con .lead,.no .lead{position:absolute;left:10px;right:10px;top:42px;font-size:14px;line-height:1.35;color:var(--mid)}
+.con li .tag{flex:none}.con ol{top:90px}.con li{height:52px}.con li:last-child{border-bottom:1px solid var(--line)}
+.w .con .do{position:absolute;left:10px;right:10px;top:212px;height:44px;border:0;background:var(--c);color:var(--bg);font-size:17px}
+.w .con .do:hover{filter:brightness(1.12)}.w .con .do[aria-disabled=true]{background:none;color:var(--c);box-shadow:inset 0 0 0 1px var(--c);cursor:default}
+.con .err{top:266px}
+.w .con .alt{position:absolute;left:10px;top:304px;height:28px;padding:0;border:0;background:none;color:var(--mid);font-size:14px;letter-spacing:.02em;text-decoration:underline;text-underline-offset:3px}.w .con .alt:hover{color:var(--ink)}
+.compact .con .do{left:8px;right:8px;top:28px;height:30px;font-size:14px}.compact .con .err{top:62px}
 .compact .upd h3{left:8px;top:8px;font-size:15px}.compact .upd textarea{left:8px;width:264px;top:28px;height:40px;font-size:13px;padding:4px 6px}.compact .upd .err{left:8px;top:72px;font-size:12px}
 .w,.w *{box-sizing:border-box}

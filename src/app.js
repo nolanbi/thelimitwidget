@@ -6,22 +6,22 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch{}};
 addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;try{const s=JSON.parse(e.newValue);store={...store,...s,on:s.on.filter(i=>IDS.includes(i))};if(!store.on.length)store.on=IDS;p.on=store.on;p.auto=store.auto;if(!w.set&&!w.up&&!w.o.checking)show()}catch{}});
 const clock=t=>{const n=new Date(t);return (n.getHours()%12||12)+':'+p2(n.getMinutes())+' '+(n.getHours()<12?'AM':'PM')};
 const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<1?'just now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h ago':Math.floor(m/1440)+'d ago'};
-const problems={};
+const problems={},asked={};
 let noHelp=false;
 // Pasted numbers count as old after 5 hours, or once one of their limits has reset.
 const isOld=a=>Date.now()-a.t>5*36e5||['five','week'].some(k=>a[k]&&a[k][1]&&Date.now()>=a[k][1]+(a[k][2]?864e5:0));
 const view=()=>{const d={};for(const id of IDS){const a=store.read[id],live=store.live.includes(id);
   if(problems[id]){d[id]={...problems[id],...(a?{last:Math.min(...['five','week'].filter(k=>a[k]).map(k=>a[k][0])),at:clock(a.t)}:{})}}
   else if(a)d[id]={five:a.five,week:a.week,used:a.used,paste:!live||a.src==='paste',age:ago(a.t),old:isOld(a)};
-  else if(!(LIVE.includes(id)&&!store.at))d[id]={need:1}}
+  else if(!LIVE.includes(id)||store.at||asked[id])d[id]={need:1}}
  return d};
 
 host.innerHTML='<div class="w main" role="group" aria-label="AI limits"><div class="body"></div><div class="foot"><p></p><div><button type="button" class="gear" aria-label="Settings">Settings</button><button type="button" class="go"></button></div></div><span class="sr" role="status"></span></div>';
 const el=host.firstChild,p={on:store.on,auto:store.auto},$=q=>el.querySelector(q);
 const w={d:null,o:{app:1},c:false,p,body:$('.body'),when:$('.foot p'),btn:$('.go'),gear:$('.gear'),say:$('[role=status]')};
 const show=()=>{if(w.up&&$('#paste')&&$('#paste').value)return;
- w.d=view();const on=p.on,n=on.filter(i=>w.d[i]&&(w.d[i].old||w.d[i].need)).length;
- w.at=store.at?clock(store.at):'';w.o.fresh=!Object.keys(store.read).length&&!store.at;w.o.empty='Press Add to put in your numbers';w.o.note=w.o.checking?'':noHelp?'Helper is off':n?`${n} to update`:p.auto&&p.on.some(i=>store.live.includes(i))?'Updates itself':'';draw(w)};
+ w.d=view();const on=p.on,n=on.filter(i=>w.d[i]&&w.d[i].old).length,m=on.filter(i=>MAKER[i]&&w.d[i]&&(w.d[i].need||w.d[i].out)).length;
+ w.at=store.at?clock(store.at):'';w.o.fresh=!Object.keys(store.read).length&&!store.at&&!Object.keys(asked).length;w.o.empty=p.on.some(i=>MAKER[i])?'Press Connect to get your numbers':'Press Add to put in your numbers';w.o.note=w.o.checking?'':noHelp?'Helper is off':m?`${m} to connect`:n?`${n} to update`:p.auto&&p.on.some(i=>store.live.includes(i))?'Updates itself':'';draw(w)};
 const win=()=>el.ownerDocument.defaultView||window;
 
 const pause=ms=>new Promise(r=>{setTimeout(r,ms);if(win()!==window)win().setTimeout(r,ms)});
@@ -30,7 +30,7 @@ async function ask(ids,auto){try{const r=await fetch('/check',{method:'POST',hea
 const MIN=6e4,EVERY=id=>id==='claude'?10*MIN:5*MIN,due={},fails={};
 for(const id of LIVE){const a=store.read[id];due[id]=a&&a.src==='live'?a.t+EVERY(id):0}
 function take(ids,res,auto){
- for(const id of ids){const a=res&&res[id],had=store.read[id],good=a&&(a.five||a.week),bad=!res||a&&!good&&!a.missing;
+ for(const id of ids){asked[id]=1;const a=res&&res[id],had=store.read[id],good=a&&(a.five||a.week),bad=!res||a&&!good&&!a.missing;
   fails[id]=bad?(fails[id]||0)+1:0;due[id]=Date.now()+Math.min(60*MIN,EVERY(id)*2**fails[id]);
   // One missed automatic check doesn't hide a recent number.
   if(auto&&bad&&!(a&&a.out)&&had&&!isOld(had)&&Date.now()-had.t<30*MIN)continue;
@@ -54,12 +54,32 @@ async function check(){
  take(ids,res,false);w.o.checking=0;w.o.only=null;show();
  const L=leader(w.d,p.on);w.say.textContent=L?`${NAMES[L.id]} has the most left, ${L.n}%`:'No readings'}
 
-const back=()=>{const f=w.up?`[data-update=${w.up}]`:'.gear';w.set=false;w.up=null;show();($(f)||w.gear).focus()};
+// Connecting: the helper does the work, and this card follows it.
+async function link(id,start){try{const r=await fetch('/connect',{method:'POST',headers:{'content-type':'application/json','x-ai-limits':'1'},body:JSON.stringify({id,start})});return r.ok?await r.json():null}catch{return null}}
+const card=s=>{const f=el.contains(el.ownerDocument.activeElement)&&el.ownerDocument.activeElement.matches('[data-connect]');if(JSON.stringify(s)===JSON.stringify(w.con)&&$('.con'))return;w.con=s;draw(w);if(f)$('[data-connect]').focus()};
+async function open(id){w.up=id;w.con=MAKER[id]?{}:null;show();if(!w.con){$('#paste').focus();return}$('[data-connect]').focus();
+ if(id==='chatgpt')return;const s=await link(id,false);if(w.up===id&&w.con&&s){card(s.state==='failed'||s.state==='done'?{installed:s.installed}:s);if(s.state==='installing'||s.state==='signin')follow(id)}}
+let following='';
+async function follow(id){if(following===id)return;following=id;
+ for(;;){await pause(1000);const s=await link(id,false);
+  if(!s){if(w.up===id&&w.con)card({why:'The widget\u2019s helper stopped. Close the widget and open it again.'});break}
+  if(w.up===id&&w.con)card(s);
+  if(s.state==='done'){const res=await ask([id]);take([id],res,false);if(w.up===id)back();else if(!w.up&&!w.set)show();w.say.textContent=NAMES[id]+' connected';break}
+  if(s.state!=='installing'&&s.state!=='signin')break}
+ following=''}
+async function connect(){const id=w.up;if($('[data-connect]').getAttribute('aria-disabled')==='true')return;
+ if(id==='chatgpt'){back();check();return}
+ card({...w.con,state:w.con.installed?'signin':'installing',why:undefined});const s=await link(id,true);
+ if(!s){card({why:'The widget\u2019s helper stopped. Close the widget and open it again.'});return}if(w.up===id&&w.con)card(s);follow(id)}
+
+const back=()=>{const f=w.up?`[data-update=${w.up}]`:'.gear';w.set=false;w.up=null;w.con=null;show();($(f)||w.gear).focus()};
 w.gear.onclick=()=>{if(w.o.checking)return;w.set=true;show();$('.sw button').focus()};
 w.btn.onclick=()=>{if(w.set||w.up)return w.up&&$('#paste')&&($('#paste').value=''),back();if(!w.o.checking)check()};
 el.onkeydown=e=>{if(e.key==='Escape'&&(w.set||w.up)){if($('#paste'))$('#paste').value='';back()}};
 w.body.onclick=e=>{
- const u=e.target.closest('[data-update]');if(u){w.up=u.dataset.update;show();$('#paste').focus();return}
+ const u=e.target.closest('[data-update]');if(u){open(u.dataset.update);return}
+ if(e.target.closest('[data-connect]')){connect();return}
+ if(e.target.closest('[data-paste]')){w.con=null;draw(w);$('#paste').focus();return}
  if(e.target.closest('[data-auto]')){store.auto=p.auto=!p.auto;save();show();$('[data-auto]').focus();return}
  const b=e.target.closest('[data-ai]');if(!b)return;const i=b.dataset.ai,y=p.on.includes(i);if(y&&p.on.length===1)return;
  store.on=p.on=IDS.filter(x=>x===i?!y:p.on.includes(x));save();show();$(`[data-ai=${i}]`).focus()};

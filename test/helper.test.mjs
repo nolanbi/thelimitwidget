@@ -33,7 +33,7 @@ await t('repeat presses reuse the last answer', {}, async () => {
 await t('signed out is said, not guessed', { FAKE: 'out', FAKE_GROK: 'out' }, async () => {
   assert.deepEqual(JSON.parse((await check(['chatgpt', 'grok'])).body), { chatgpt: { out: true }, grok: { out: true } });
 });
-await t('a missing tool does not stop the other', { AI_LIMITS_GROK: '/nowhere/grok' }, async () => {
+await t('a missing tool does not stop the other', { AI_LIMITS_GROK: '/' }, async () => {
   const a = JSON.parse((await check(['chatgpt', 'grok'])).body);
   assert.ok(a.chatgpt.week); assert.ok(a.grok.why);
 });
@@ -63,10 +63,30 @@ await t('Claude Code answers with the main limits, not one model\u2019s', {}, as
   await claude(true); assert.equal(calls() - n, 1);
 });
 await t('Claude Code signed out, too old or silent is said', { FAKE_CLAUDE: 'out' }, async () => { assert.equal((await claude()).out, true); });
-await t('  too old', { FAKE_CLAUDE: 'old' }, async () => { const n = calls(); assert.match((await claude()).why, /Update/); assert.equal(calls(), n); });
+await t('  too old', { FAKE_CLAUDE: 'old' }, async () => { const n = calls(); assert.match((await claude()).why, /too old/); assert.equal(calls(), n); });
 await t('  not shared', { FAKE_CLAUDE: 'null' }, async () => { assert.ok((await claude()).why); });
 await t('Claude is never asked again if it ever costs something', { FAKE_CLAUDE: 'paid' }, async () => {
   const n = calls(); await claude(); await claude(); await claude(); assert.equal(calls() - n, 1);
+});
+const link = async (id, start, headers = { origin: HOME, 'x-ai-limits': '1' }) => { const r = await ask('/connect', { method: 'POST', headers, body: JSON.stringify({ id, start }) }); return r.code === 200 ? JSON.parse(r.body) : r.code; };
+const settle = async id => { const seen = []; for (let i = 0; i < 150; i++) { const s = await link(id); if (seen.at(-1) !== s.state) seen.push(s.state); if (s.state === 'done' || s.state === 'failed') return { seen, ...s }; await new Promise(r => setTimeout(r, 60)); } throw new Error('never settled'); };
+const fresh = () => { const d = mkdtempSync(join(tmpdir(), 'ai limits ')); return { AI_LIMITS_CLAUDE: join(d, 'claude.mjs'), AI_LIMITS_GROK: join(d, 'grok.mjs'), FAKE_STATE: join(d, 'state'), AI_LIMITS_INSTALL: at('fake-install.mjs') }; };
+await t('Connect installs, signs in and reads, for both at once', fresh(), async () => {
+  assert.deepEqual(JSON.parse((await check(['claude', 'grok'])).body), { claude: { missing: true }, grok: { missing: true } });
+  assert.deepEqual(await link('claude'), { installed: false, state: null });
+  assert.equal((await link('claude', true)).state, 'installing'); await link('claude', true); await link('grok', true);
+  const [c, g] = await Promise.all([settle('claude'), settle('grok')]);
+  assert.deepEqual(c.seen, ['installing', 'signin', 'done']); assert.deepEqual(g.seen, ['installing', 'signin', 'done']);
+  const a = JSON.parse((await check(['claude', 'grok'])).body); assert.deepEqual([a.claude.five[0], a.grok.week[0]], [77, 88]);
+});
+await t('Connect says when the install fails', { ...fresh(), FAKE_INSTALL: 'fail' }, async () => { await link('claude', true); const s = await settle('claude'); assert.equal(s.state, 'failed'); assert.match(s.why, /install/); });
+await t('Connect says when the sign-in fails, and can be tried again', { ...fresh(), FAKE_LOGIN: 'fail' }, async () => { await link('claude', true); assert.match((await settle('claude')).why, /sign-in/); assert.equal((await link('claude', true)).state, 'installing'); });
+await t('pressing Connect during the sign-in starts a new one', { ...fresh(), FAKE_LOGIN: 'hang' }, async () => {
+  await link('claude', true); const wait = async () => { while ((await link('claude')).state !== 'signin') await new Promise(r => setTimeout(r, 50)); }; await wait(); await new Promise(r => setTimeout(r, 300)); await link('claude', true); await wait();
+  await new Promise(r => setTimeout(r, 500)); assert.equal((await link('claude')).state, 'signin');
+});
+await t('only the widget may connect, and only known AIs', fresh(), async () => {
+  assert.equal(await link('claude', true, { origin: 'https://example.com', 'x-ai-limits': '1' }), 403); assert.equal(await link('gemini', true), 400); assert.equal(await link('__proto__', true), 400);
 });
 {
   const dir = mkdtempSync(join(tmpdir(), 'ai limits ')), run = async (...args) => { const h = spawn(process.execPath, [join(dir, 'helper.mjs'), ...args], { env: { ...process.env, AI_LIMITS_PORT: PORT, AI_LIMITS_NO_OPEN: '1' } }); let out = ''; h.stdout.on('data', d => out += d); while (!/is running/.test(out)) await new Promise(r => setTimeout(r, 20)); h.kill(); await new Promise(r => h.once('exit', r)); };

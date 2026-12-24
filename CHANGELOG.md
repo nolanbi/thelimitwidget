@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.4 (2026-12-24)
+- Connect button for Claude and Grok. It installs the company's own tool, opens its sign-in in your browser, and the numbers appear. No typing
+- Connect appears as soon as the widget opens, and again if a sign-in expires
+- Gemini says plainly that it can't connect, and can be hidden or pasted in
+- Simpler download page
+
 ## v3.3 (2026-12-24)
 - Installs with a double-click as a Claude desktop app extension. No Node.js install and no typing
 - Claude updates by itself every 10 minutes through Claude Code, with nothing to keep open. This replaces the status line
