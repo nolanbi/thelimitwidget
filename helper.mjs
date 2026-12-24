@@ -35,7 +35,10 @@ function findCodex() {
   try { dirs = readdirSync(root).filter(d => !d.startsWith('.')).map(d => join(root, d, 'codex.exe')); } catch {}
   return newest([...dirs, join(root, 'codex.exe')]) || onPath('codex');
 }
-const findGrok = () => process.env.AI_LIMITS_GROK || newest([join(homedir(), '.grok', 'bin', win ? 'grok.exe' : 'grok')]) || onPath('grok');
+// Tests point these at stand-ins.
+const findGrok = () => process.env.AI_LIMITS_GROK ? newest([process.env.AI_LIMITS_GROK]) : newest([join(homedir(), '.grok', 'bin', win ? 'grok.exe' : 'grok')]) || onPath('grok');
+
+const findClaude = () => process.env.AI_LIMITS_CLAUDE ? newest([process.env.AI_LIMITS_CLAUDE]) : newest([join(homedir(), '.local', 'bin', win ? 'claude.exe' : 'claude')]) || onPath('claude');
 
 const clamp = n => Math.max(0, Math.min(100, Math.round(100 - n)));
 
@@ -71,7 +74,7 @@ function readChatGPT() {
         }
       }
     });
-    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'ai_limits_widget', title: 'AI limits widget', version: '3.3.0' } } });
+    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'ai_limits_widget', title: 'AI limits widget', version: '3.4.0' } } });
   });
 }
 
@@ -98,25 +101,28 @@ function readGrok() {
 }
 
 // Claude Code's own /usage command. It answers without asking a model, so it uses none of the plan.
-const run = (exe, args) => new Promise(done => {
+const run = (exe, args, { ms = LIMIT, onStart } = {}) => new Promise(done => {
   let out = '', over = false;
   const env = { ...process.env }; delete env.ANTHROPIC_API_KEY; // The plan's sign-in, not an API key.
-  const child = spawn(exe, args, { cwd: homedir(), env, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+  const child = spawn(exe, args, { cwd: homedir(), env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+  child.stdin.on('error', () => {}); child.stderr.resume(); if (ms === LIMIT) child.stdin.end(); onStart?.(child);
   const end = r => { if (over) return; over = true; clearTimeout(timer); done(r); child.kill(); };
-  const timer = setTimeout(() => end({ why: 'Claude took too long to answer.' }), LIMIT);
-  child.on('error', () => end({ why: 'Couldn\u2019t start Claude\u2019s tool.' }));
+  const timer = setTimeout(() => end({ why: 'It took too long to answer.' }), ms);
+  child.on('error', () => end({ why: 'Couldn\u2019t start its tool.' }));
   child.stdout.on('data', d => { out += d; });
-  child.on('close', () => end({ out }));
+  child.on('close', code => end({ out, code }));
 });
+const CLAUDE_MIN = 200010273; // Versions before 2.1.273 don't share the numbers in this form.
+const version = async exe => { const n = /(\d+)\.(\d+)\.(\d+)/.exec((await run(exe, ['--version'])).out || ''); return n ? n[1] * 1e8 + n[2] * 1e4 + +n[3] : 0; };
 let claudeOK = null, claudeStop = null;
 async function readClaude() {
-  const exe = process.env.AI_LIMITS_CLAUDE || newest([join(homedir(), '.local', 'bin', win ? 'claude.exe' : 'claude')]) || onPath('claude');
+  const exe = findClaude();
   if (!exe) return { missing: true };
   if (claudeStop) return { why: claudeStop };
-  if (claudeOK !== exe) { // Older versions don't share the numbers in this form.
-    const v = await run(exe, ['--version']), n = /(\d+)\.(\d+)\.(\d+)/.exec(v.out || '');
-    if (!n) return { why: v.why || 'Couldn\u2019t start Claude\u2019s tool.' };
-    if (n[1] * 1e8 + n[2] * 1e4 + +n[3] < 200010273) return { why: 'Update Claude Code, then try again.' };
+  if (claudeOK !== exe) {
+    const now = await version(exe);
+    if (!now) return { why: 'Couldn\u2019t start Claude\u2019s tool.' };
+    if (now < CLAUDE_MIN) return { why: 'Claude Code is too old. Press Connect to update it.' };
     claudeOK = exe;
   }
   const r = await run(exe, ['-p', '/usage', '--output-format', 'stream-json', '--verbose', '--no-session-persistence', '--setting-sources', '', '--strict-mcp-config', '--tools', '']);
@@ -147,6 +153,41 @@ const read = (id, auto) => {
   return answer;
 };
 
+// Connecting an AI, when the person presses Connect: get the company's own tool with the company's own install command,
+// then let that tool open the browser to sign in. The sign-in stays between the person, the browser and the tool.
+const shell = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+const TOOLS = {
+  claude: { find: findClaude, install: 'irm https://claude.ai/install.ps1 | iex', login: ['auth', 'login'], update: async exe => { if (await version(exe) < CLAUDE_MIN) await run(exe, ['update'], { ms: 900_000 }); },
+    signedIn: async exe => { try { return JSON.parse((await run(exe, ['auth', 'status'])).out).loggedIn === true; } catch { return false; } } },
+  grok: { find: findGrok, install: 'irm https://x.ai/cli/unified/install.ps1 | iex', login: ['login'], signedIn: async () => { const a = await readGrok(); return !a.out; } },
+};
+const jobs = {};
+function connect(id) {
+  const tool = TOOLS[id], old = jobs[id];
+  if (old?.state === 'installing') return;
+  const job = jobs[id] = { state: 'installing' };
+  old?.child?.kill(); // Pressing Connect again opens a new sign-in page.
+  const set = o => { if (jobs[id] === job) Object.assign(job, { why: undefined, child: undefined }, o); };
+  (async () => {
+    let exe = tool.find();
+    if (!exe) {
+      const fake = process.env.AI_LIMITS_INSTALL;
+      if (!win && !fake) return set({ state: 'failed', why: 'Install its tool first, then press Connect.' });
+      await run(fake || shell, fake ? [id] : ['-NoProfile', '-NonInteractive', '-Command', tool.install], { ms: 900_000 });
+      if (!(exe = tool.find())) return set({ state: 'failed', why: 'It didn\u2019t install. Check your internet connection and try again.' });
+    }
+    await tool.update?.(exe);
+    set({ state: 'signin' });
+    if (!await tool.signedIn(exe)) {
+      const r = await run(exe, tool.login, { ms: 600_000, onStart: child => set({ state: 'signin', child }) });
+      if (r.code !== 0) return set({ state: 'failed', why: 'The sign-in didn\u2019t finish. Press Connect to try again.' });
+    }
+    delete last[id];
+    set({ state: 'done' });
+  })().catch(() => set({ state: 'failed', why: 'Something went wrong. Press Connect to try again.' }));
+}
+const progress = id => ({ installed: !!TOOLS[id].find(), state: jobs[id]?.state || null, why: jobs[id]?.why });
+
 const HEAD = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
 const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 let open = 0, quit = null;
@@ -168,13 +209,18 @@ const server = http.createServer(async (req, res) => {
     req.on('close', () => { open--; rest(20_000); });
     return;
   }
-  if (req.method === 'POST' && req.url === '/check') {
+  if (req.method === 'POST' && (req.url === '/check' || req.url === '/connect')) {
     if (req.headers.origin !== ORIGIN || req.headers['x-ai-limits'] !== '1') return say(403, 'text/plain', 'No');
     let body = '';
     for await (const c of req) { body += c; if (body.length > 1000) return say(413, 'text/plain', 'No'); }
-    let ids = [], auto = false; try { ({ ids, auto } = JSON.parse(body)); } catch {}
-    ids = Array.isArray(ids) ? Object.keys(READ).filter(i => ids.includes(i)) : [];
-    const got = await Promise.all(ids.map(id => read(id, auto === true)));
+    let m = {}; try { m = JSON.parse(body) || {}; } catch {}
+    if (req.url === '/connect') {
+      if (!Object.hasOwn(TOOLS, m.id)) return say(400, 'text/plain', 'No');
+      if (m.start === true) connect(m.id);
+      return say(200, 'application/json', JSON.stringify(progress(m.id)));
+    }
+    const ids = Array.isArray(m.ids) ? Object.keys(READ).filter(i => m.ids.includes(i)) : [];
+    const got = await Promise.all(ids.map(id => read(id, m.auto === true)));
     return say(200, 'application/json', JSON.stringify(Object.fromEntries(ids.map((id, i) => [id, got[i]]))));
   }
   say(404, 'text/plain', 'Not found');

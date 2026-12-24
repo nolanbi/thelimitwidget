@@ -9,9 +9,13 @@ jobs:
       - shell: pwsh
         run: |
           $ErrorActionPreference='Continue'
-          powershell.exe -NoProfile -NonInteractive -Command "irm https://x.ai/cli/unified/install.ps1 | iex" 2>&1 | Select-Object -Last 2
-          "size MB: " + [int]((Get-ChildItem "$HOME\.grok" -Recurse -File | Measure-Object Length -Sum).Sum/1MB)
-          $g="$HOME\.grok\bin\grok.exe"; $d="$HOME\.grok\docs\user-guide"
-          '=== auth doc'; Get-Content "$d\02-authentication.md" -TotalCount 110
-          '=== usage in docs'; Select-String -Path "$d\*.md" -Pattern 'grok usage' -Context 3,14 | Select-Object -First 4 | Out-String -Width 400
-          foreach ($a in @('login'),@('login','--oauth')) { "=== $a"; $p=Start-Process $g -ArgumentList $a -RedirectStandardOutput o.txt -RedirectStandardError e.txt -PassThru -WindowStyle Hidden; Start-Sleep 12; 'exited: '+$p.HasExited; (Get-Content o.txt,e.txt) -replace '(state|code_challenge|user_code)=[^&\s]*','$1=x'; Get-CimInstance Win32_Process | ? { $_.Name -match 'chrome|msedge|firefox' -and $_.CommandLine -match 'x\.ai|grok' } | % { ($_.Name+' '+$_.CommandLine).Substring(0,[Math]::Min(200,($_.Name+' '+$_.CommandLine).Length)) } | Select-Object -First 2; Stop-Process $p -Force -ErrorAction SilentlyContinue }
+          foreach ($u in 'https://claude.ai/install.ps1','https://x.ai/cli/unified/install.ps1') {
+            "=== $u, constrained as with Smart App Control"
+            powershell.exe -NoProfile -NonInteractive -Command "`$ExecutionContext.SessionState.LanguageMode='ConstrainedLanguage'; irm $u | iex" 2>&1 | Select-Object -Last 14 | Out-String -Width 300
+            "exit $LASTEXITCODE"
+          }
+          "claude: " + (Test-Path "$HOME\.local\bin\claude.exe") + "  grok: " + (Test-Path "$HOME\.grok\bin\grok.exe")
+          '=== winget, if constrained mode fails'
+          winget search grok --accept-source-agreements | Select-Object -Last 8
+          winget install --id Anthropic.ClaudeCode -e --silent --accept-source-agreements --accept-package-agreements --disable-interactivity 2>&1 | Select-Object -Last 4
+          Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Links","$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Recurse -Filter claude* -ErrorAction SilentlyContinue | % FullName

@@ -68,16 +68,18 @@ const line=(k,x,o)=>{const lab=k==='five'?'5-hour':'Week';
  if(!x)return `<div class="l"><span class="k">${lab}</span>${meter(0)}${blank}<span class="x"></span></div>`;
  return `<div class="l"><span class="k">${lab}</span>${meter(x[0])}${pct(x[0],x[0]<=LOW)}${time(x)}</div>`};
 
+// AIs with a company tool that shares their limits. The others are pasted in.
+const MAKER={claude:['Claude Code','Anthropic'],chatgpt:['ChatGPT app','OpenAI'],grok:['Grok Build','xAI']};
 // Numbers the person pastes in show their age and an update button.
-const paste=(id,a)=>`<span class="pa">${a.age?`<small>${a.age}</small>`:''}<button type="button" class="up" data-update="${id}" aria-label="${a.need?'Add':'Update'} ${NAMES[id]} numbers">${a.need?'Add':'Update'}</button></span>`;
+const paste=(id,a)=>`<span class="pa">${a.age?`<small>${a.age}</small>`:''}<button type="button" class="up" data-update="${id}" aria-label="${MAKER[id]?'Connect '+NAMES[id]:(a.need?'Add ':'Update ')+NAMES[id]+' numbers'}">${MAKER[id]?'Connect':a.need?'Add':'Update'}</button></span>`;
 function row(id,a,o){const c=`style="--c:var(--${id})"`,nm=`<span class="nm">${NAMES[id]}</span>`,muse=id==='muse';
  const lims=kinds(id,a),short=size(id,o.checking&&a&&a.need?null:a)===41;
- if(a&&a.need&&!o.checking)return `<div class="r ${muse?'m':'s'}" ${c}><div class="t">${nm}${paste(id,a)}</div>${muse?'':'<p class="msg" style="color:var(--mid)">No numbers yet</p>'}</div>`;
+ if(a&&a.need&&!o.checking)return `<div class="r ${muse?'m':'s'}" ${c}><div class="t">${nm}${paste(id,a)}</div>${muse?'':`<p class="msg" style="color:var(--mid)">${MAKER[id]?'Connect once, then it updates itself':'Can\u2019t connect. You can paste its numbers'}</p>`}</div>`;
  if(muse&&a&&a.paste&&!o.checking)return `<div class="r m wide" ${c}>${line('week',a.week||a.five,o).replace('<span class="k">Week</span>',nm)}${paste(id,{})}</div>`;
  if(muse){if(a&&a.out||a&&a.fail)return `<div class="r m" ${c}><div class="one">${nm}<span class="tag o">${a.out?'Signed out':'No reading'}</span></div></div>`;
   return `<div class="r m" ${c}>${line('week',a&&a.week,o).replace('<span class="k">Week</span>',nm+'<span class="sr">week</span>').replace('</span><span class="sr">week</span>','<span class="sr"> week</span></span>')}</div>`}
- if(short&&a&&(a.out||a.fail)&&!o.checking)return `<div class="r s" ${c}><div class="t">${nm}<span class="tag o">${a.out?'Signed out':'No reading'}</span></div><p class="msg">${a.out?'Sign in to '+NAMES[id]+', then press Check all.':'Couldn\u2019t read '+NAMES[id]+'. Check all to try again.'}</p></div>`;
- if(a&&a.out&&!o.checking)return `<div class="r" ${c}><div class="t">${nm}<span class="tag o">Signed out</span>${o.app?paste(id,{need:1}):''}</div><p class="msg">${a.why||`Sign in to ${NAMES[id]} on this computer,`}</p><p class="msg" style="color:var(--ink)">then press Check all.</p></div>`;
+ if(short&&a&&(a.out||a.fail)&&!o.checking)return `<div class="r s" ${c}><div class="t">${nm}<span class="tag o">${a.out?'Signed out':'No reading'}</span>${o.app?paste(id,{need:1}):''}</div><p class="msg">${a.out?'Sign in to '+NAMES[id]+' again.':'Couldn\u2019t read '+NAMES[id]+'. Check all to try again.'}</p></div>`;
+ if(a&&a.out&&!o.checking)return `<div class="r" ${c}><div class="t">${nm}<span class="tag o">Signed out</span>${o.app?paste(id,{need:1}):''}</div><p class="msg">Press Connect to sign in again.</p></div>`;
  if(a&&a.fail&&!o.checking)return `<div class="r" ${c}><div class="t">${nm}<span class="tag o">No reading</span>${o.app?paste(id,{need:1}):''}</div><p class="msg">${a.why||`Couldn\u2019t read ${NAMES[id]}. Check all to try again.`}</p><p class="msg">${a.last==null?'':`Last seen: ${a.last}% left at ${a.at}`}</p></div>`;
  let tag='';if(a&&!o.checking){const t=tight(a);if(a.old)tag='<span class="tag o">Old</span>';else tag=t.n===0?'<span class="tag">Used up</span>':low(t.n)?'<span class="tag">Low</span>':''}
  let h=`<div class="r${short?' s':''}" ${c}><div class="t"><span class="nt">${nm}${a&&a.paste&&!o.checking?tag:''}</span>${a&&a.paste&&!o.checking?paste(id,a):tag}</div>`+lims.map(k=>line(k,a&&a[k],o)).join('');
@@ -96,13 +98,20 @@ function settings(on,c,auto){const one=on.length===1;
 // The panel for pasting in a usage page.
 const PAGES={claude:['https://claude.ai/settings/usage','Settings > Usage'],chatgpt:['https://chatgpt.com/','Settings > Usage'],gemini:['https://gemini.google.com/usage','Usage limits'],grok:['https://grok.com/','Settings > Usage'],muse:['https://muse.ai/','Settings > General > Usage']};
 function updating(id,c){const [url,where]=PAGES[id];
- return `<div class="upd" style="--c:var(--${id})"><h3>${NAMES[id]} numbers</h3>${c?'':`<ol><li><span>Open its usage page<small>${where}</small></span><a class="open" href="${url}" target="_blank" rel="noopener noreferrer">Open</a></li><li><span>Copy the page<small>Ctrl+A, then Ctrl+C</small></span></li><li><span>Paste it below<small>Ctrl+V</small></span></li></ol>`}<textarea id="paste" spellcheck="false" autocomplete="off" aria-label="Paste the ${NAMES[id]} usage page here" placeholder="Click here and press Ctrl+V"></textarea><p class="err" role="alert"></p></div>`}
+ const no=!MAKER[id];return `<div class="upd${no?' no':''}" style="--c:var(--${id})"><h3>${no?NAMES[id]+' can\u2019t connect':NAMES[id]+' numbers'}</h3>${c?'':`${no?`<p class="lead">It has no official way to share your limits. Paste them in, or hide ${NAMES[id]} in Settings.</p>`:''}<ol><li><span>Open its usage page<small>${where}</small></span><a class="open" href="${url}" target="_blank" rel="noopener noreferrer">Open</a></li><li><span>Copy the page<small>Ctrl+A, then Ctrl+C</small></span></li><li><span>Paste it below<small>Ctrl+V</small></span></li></ol>`}<textarea id="paste" spellcheck="false" autocomplete="off" aria-label="Paste the ${NAMES[id]} usage page here" placeholder="Click here and press Ctrl+V"></textarea><p class="err" role="alert"></p></div>`}
+
+// The card for connecting an AI through its company's own tool.
+function connecting(id,c,s){const [tool,maker]=MAKER[id],app=id==='chatgpt',st=s.state,busy=st==='installing'||st==='signin',
+  one=app?'':s.installed||st==='signin'||st==='done'?'<span class="tag">Done</span>':st==='installing'?'<span class="tag o">Working</span>':'',
+  two=st==='done'?'<span class="tag">Done</span>':st==='signin'?'<span class="tag o">Your turn</span>':'';
+ const say=s.why||(st==='installing'?`Getting ${tool}. This can take a minute.`:st==='signin'?'Finish signing in in your browser, then come back here.':st==='done'?'Connected. Getting your numbers.':'');
+ return `<div class="upd con" style="--c:var(--${id})"><h3>Connect ${NAMES[id]}</h3>${c?'':`<p class="lead">Do this once. Your limits then show up here and update by themselves.</p><ol><li><span>${app?'Get':'Install'} ${tool}<small>${app?'Free, from OpenAI':'Free, made by '+maker+'. You never have to use it'}</small></span>${app?'<a class="open" href="https://chatgpt.com/download" target="_blank" rel="noopener noreferrer">Get</a>':one}</li><li><span>Sign in${app?' to the app':''}<small>${app?'Open it and sign in as usual':'Opens in your browser'}</small></span>${two}</li></ol>`}<button type="button" class="do" ${st==='installing'||st==='done'?'aria-disabled="true"':''} data-connect>${app?'I\u2019m signed in':st==='installing'?'Installing':st==='signin'?'Open sign-in again':st==='done'?'Connected':'Connect'}</button><p class="err" role="status">${say}</p>${busy||c||st==='done'?'':'<button type="button" class="alt" data-paste>Paste numbers instead</button>'}</div>`}
 
 function draw(w){const {d,o,c,at}=w,on=w.p.on,oi=i=>o.only&&!o.only.includes(i)?{...o,checking:0}:o,sz=i=>size(i,oi(i).checking&&d&&d[i]&&d[i].need?null:d&&d[i]),L=d&&!o.checking&&leader(d,on);
  w.when.innerHTML=(at?'Checked '+at:'Never checked')+(o.app?(o.note&&!c?`<small>${o.note}</small>`:''):c?' <small>\u00b7 Sample</small>':'<small>Sample numbers</small>');
  w.gear.hidden=!!(w.set||w.up);w.gear.setAttribute('aria-disabled',!!o.checking);
  w.btn.textContent=w.up?'Cancel':w.set?'Done':o.checking?'Checking':'Check all';w.btn.setAttribute('aria-disabled',!!o.checking&&!w.set&&!w.up);
- if(w.up){w.body.innerHTML=updating(w.up,c);return}
+ if(w.up){w.body.innerHTML=w.con?connecting(w.up,c,w.con):updating(w.up,c);return}
  if(w.set){w.body.innerHTML=settings(on,c,w.p.auto);return}
  if(c){const rest=(L&&on.length>1?on.filter(i=>i!==L.id):on).slice(0,4);
   w.body.innerHTML=hero(d,o,c,on)+(L&&on.length===1
