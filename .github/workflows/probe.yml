@@ -9,12 +9,9 @@ jobs:
       - shell: pwsh
         run: |
           $ErrorActionPreference='Continue'
-          '--- claude'; powershell.exe -NoProfile -NonInteractive -Command "irm https://claude.ai/install.ps1 | iex" 2>&1 | Select-Object -Last 12
-          $c="$HOME\.local\bin\claude.exe"; Test-Path $c; & $c --version; (Get-AuthenticodeSignature $c | Select-Object Status,@{n='S';e={$_.SignerCertificate.Subject}} | Format-List | Out-String)
-          & $c auth status; "exit $LASTEXITCODE"
-          & $c -p /usage --output-format stream-json --verbose --no-session-persistence --setting-sources '' --strict-mcp-config --tools '' | Select-Object -Last 2
-          '--- grok'; powershell.exe -NoProfile -NonInteractive -Command "irm https://x.ai/cli/unified/install.ps1 | iex" 2>&1 | Select-Object -Last 15
-          Get-ChildItem "$HOME\.grok" -Recurse -Depth 2 -ErrorAction SilentlyContinue | Select-Object FullName,Length | Format-Table -AutoSize | Out-String -Width 200
-          $g=(Get-ChildItem "$HOME\.grok\bin\grok.exe" -ErrorAction SilentlyContinue).FullName; $g
-          if ($g) { (Get-AuthenticodeSignature $g | Select-Object Status,@{n='S';e={$_.SignerCertificate.Subject}} | Format-List | Out-String); & $g --version; '--- usage help'; & $g usage --help; '--- usage json'; & $g usage --json; "exit $LASTEXITCODE"; '--- login help'; & $g login --help; '--- help'; & $g --help }
-          '--- winget'; winget --version; winget search Anthropic.ClaudeCode --accept-source-agreements | Select-Object -Last 4
+          powershell.exe -NoProfile -NonInteractive -Command "irm https://x.ai/cli/unified/install.ps1 | iex" 2>&1 | Select-Object -Last 2
+          "size MB: " + [int]((Get-ChildItem "$HOME\.grok" -Recurse -File | Measure-Object Length -Sum).Sum/1MB)
+          $g="$HOME\.grok\bin\grok.exe"; $d="$HOME\.grok\docs\user-guide"
+          '=== auth doc'; Get-Content "$d\02-authentication.md" -TotalCount 110
+          '=== usage in docs'; Select-String -Path "$d\*.md" -Pattern 'grok usage' -Context 3,14 | Select-Object -First 4 | Out-String -Width 400
+          foreach ($a in @('login'),@('login','--oauth')) { "=== $a"; $p=Start-Process $g -ArgumentList $a -RedirectStandardOutput o.txt -RedirectStandardError e.txt -PassThru -WindowStyle Hidden; Start-Sleep 12; 'exited: '+$p.HasExited; (Get-Content o.txt,e.txt) -replace '(state|code_challenge|user_code)=[^&\s]*','$1=x'; Get-CimInstance Win32_Process | ? { $_.Name -match 'chrome|msedge|firefox' -and $_.CommandLine -match 'x\.ai|grok' } | % { ($_.Name+' '+$_.CommandLine).Substring(0,[Math]::Min(200,($_.Name+' '+$_.CommandLine).Length)) } | Select-Object -First 2; Stop-Process $p -Force -ErrorAction SilentlyContinue }
